@@ -225,7 +225,7 @@ $checkCount = count($checklist);
         <div class="modal-head">
             <div>
                 <h2 id="returnTitle">Return file</h2>
-                <p class="modal-sub">Send the file back to the student with clear feedback.</p>
+                <p class="modal-sub">Send the file back with clear feedback. It will not be published.</p>
             </div>
             <button type="button" class="modal-x" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
@@ -249,7 +249,7 @@ $checkCount = count($checklist);
                           placeholder="Explain what to fix so the student can resubmit."></textarea>
             </div>
 
-            <p class="modal-hint"><span data-fill="student"></span> will receive your reason and remarks.</p>
+            <p class="modal-hint">Your reason and remarks are saved with the submission. (Students are not emailed yet.)</p>
         </div>
 
         <div class="modal-foot">
@@ -295,7 +295,7 @@ $checkCount = count($checklist);
         <div class="modal-head">
             <div>
                 <h2 id="resultTitle"><?= $ok ? 'You successfully accepted the file' : 'File returned to the student' ?></h2>
-                <p class="modal-sub"><?= $ok ? 'The material has moved to the next approval step.' : 'Your feedback has been sent to the student.' ?></p>
+                <p class="modal-sub"><?= $ok ? 'The material has moved to the next approval step.' : 'Your reason and remarks have been saved.' ?></p>
             </div>
             <button type="button" class="modal-x" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>

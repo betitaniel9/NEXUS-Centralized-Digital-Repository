@@ -20,7 +20,7 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Monoton&display=swap" rel="stylesheet">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="<?= base_url('assets/css/landing_index.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/landing_index.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/landing_index.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/page-transition.css') ?>">
 
     <!-- Turn the intro on before the page draws (skipped if the visitor prefers less motion) -->
@@ -31,17 +31,25 @@
     </script>
 </head>
 <body>
-    <!-- Intro: plays the SC/CICS trace GIF once, then fades out -->
-    <div id="intro" class="intro" aria-hidden="true">
+    <!-- Intro: plays the SC/CICS trace GIF once, shows the NEXUS logo on its own, then fades out -->
+    <div id="intro" class="intro" aria-hidden="true"
+         data-sfx-woosh="<?= base_url('assets/audio/effects/' . rawurlencode('Woosh.mp3')) ?>"
+         data-sfx-levelup="<?= base_url('assets/audio/effects/' . rawurlencode('Level up.mp3')) ?>"
+         data-sfx-bling="<?= base_url('assets/audio/effects/' . rawurlencode('bling.mp3')) ?>">
         <img id="introGif" class="intro-gif" alt=""
-             data-src="<?= base_url('assets/images/SC-CICS-intro-once.gif') ?>">
-        <span class="intro-skip">Click anywhere to skip</span>
+             data-src="<?= base_url('assets/images/SC-CICS-intro-short.gif') ?>?v=<?= filemtime(FCPATH . 'assets/images/SC-CICS-intro-short.gif') ?>">
+        <img id="introNexus" class="intro-nexus" alt=""
+             src="<?= base_url('assets/images/NEXUS-logo.png') ?>">
+        <span class="intro-skip" id="introHint">Click anywhere to skip</span>
     </div>
 
     <nav id="siteNav" class="navbar navbar-expand-lg navbar-light fixed-top">
         <div class="container-fluid px-3 px-lg-5">
             <a class="navbar-brand d-flex align-items-center gap-2" href="<?= base_url('/') ?>">
-                <img src="<?= base_url('assets/images/NEXUS-logo.png') ?>" alt="NEXUS logo" height="40">
+                <span class="brand-logo">
+                    <img src="<?= base_url('assets/images/NEXUS-logo.png') ?>" alt="NEXUS logo" height="40" class="brand-logo-light">
+                    <img src="<?= base_url('assets/images/NEXUS-logo-teal.png') ?>" alt="" height="40" class="brand-logo-teal" aria-hidden="true">
+                </span>
             </a>
 
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
@@ -231,7 +239,7 @@
                     <p class="how-lead" data-anim="up" data-speed="0.1" style="--delay: 0.55s">Three simple steps from a search bar to a shelf full of reviewers. No account needed for students.</p>
                     <div class="d-flex flex-wrap gap-3" data-anim="up" data-speed="0.16" style="--delay: 0.7s">
                         <a href="<?= $libraryUrl ?>" class="btn-pill btn-pill-yellow">Start browsing</a>
-                        <a href="<?= esc($shareUrl, 'attr') ?>"<?= $shareIsForm ? ' target="_blank" rel="noopener"' : '' ?> class="btn-pill btn-pill-outline">Share your notes</a>
+                        <a href="<?= esc($shareUrl, 'attr') ?>" class="btn-pill btn-pill-outline">Share your notes</a>
                     </div>
                 </div>
 
@@ -482,7 +490,7 @@
                 <div class="col-lg-2" data-anim="up">
                     <h3 class="footer-heading">Share</h3>
                     <p class="footer-small">Have a handwritten reviewer that helped you?</p>
-                    <a href="<?= esc($shareUrl, 'attr') ?>"<?= $shareIsForm ? ' target="_blank" rel="noopener"' : '' ?> class="btn-pill btn-pill-yellow btn-pill-sm">Share your notes</a>
+                    <a href="<?= esc($shareUrl, 'attr') ?>" class="btn-pill btn-pill-yellow btn-pill-sm">Share your notes</a>
                 </div>
             </div>
 
@@ -497,7 +505,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Intro animation -->
-    <script src="<?= base_url('assets/js/intro.js') ?>"></script>
+    <script src="<?= base_url('assets/js/intro.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/intro.js') ?>"></script>
 
     <!-- Parallax + scroll reveal -->
     <script src="<?= base_url('assets/js/parallax.js') ?>"></script>

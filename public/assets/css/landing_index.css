@@ -90,6 +90,27 @@ a {
     --bs-navbar-active-color: #000;
 }
 
+/* Navbar logo: white version over the hero, teal version once the navbar turns white.
+   Both images are the same size, so the teal one sits exactly on top and cross-fades in. */
+.brand-logo {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+}
+
+.brand-logo img {
+    transition: opacity 0.3s ease; /* matches the navbar background fade */
+}
+
+.brand-logo .brand-logo-teal {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+#siteNav.scrolled .brand-logo-teal  { opacity: 1; }
+#siteNav.scrolled .brand-logo-light { opacity: 0; }
+
 /* Hero background */
 .hero {
     min-height: 100vh; /* fill the whole screen; navbar floats on top */
@@ -360,21 +381,94 @@ html.intro-active body {
     overflow: hidden; /* no scrolling during the intro */
 }
 
-html.intro-active .intro {
+/* .is-flying keeps the intro up for the logo's flight after the page is revealed */
+html.intro-active .intro,
+.intro.is-flying {
     display: flex;
     align-items: center;
     justify-content: center;
     position: fixed;
     inset: 0;
     z-index: 2000;
-    background: radial-gradient(circle at center, #145a7a 0%, #0b3a50 55%, #06222f 100%);
     cursor: pointer;
     transition: opacity 0.8s ease; /* keep in sync with FADE_MS in intro.js */
 }
 
+/* Navy backdrop on its own layer, so it can fade while the logo stays visible */
+.intro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, #145a7a 0%, #0b3a50 55%, #06222f 100%);
+    transition: opacity 0.7s ease;
+}
+
 .intro-gif {
+    position: relative; /* above the backdrop */
     width: min(90vw, 760px); /* GIF's own width, so it stays sharp */
     height: auto;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+/* NEXUS logo shown on its own after the SC/CICS GIF */
+.intro-nexus {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(60vw, 320px);
+    height: auto;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+    filter: drop-shadow(0 0 0 rgba(120, 190, 255, 0));
+    will-change: transform, opacity, filter;
+}
+
+.intro.show-nexus .intro-gif {
+    opacity: 0;
+    transform: scale(0.92);
+}
+
+/* Entrance: zooms in out of a blur, overshoots a little, then pulses with a blue glow.
+   The resting values below match the last keyframe so the flight starts smoothly. */
+.intro.show-nexus .intro-nexus {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 0 18px rgba(120, 190, 255, 0.55));
+    animation: nexus-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes nexus-in {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg);
+           filter: blur(14px) drop-shadow(0 0 0 rgba(120, 190, 255, 0)); }
+    55%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(0deg);
+           filter: blur(0) drop-shadow(0 0 40px rgba(120, 190, 255, 0.95)); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1);
+           filter: blur(0) drop-shadow(0 0 18px rgba(120, 190, 255, 0.55)); }
+}
+
+/* Flight: the backdrop fades and the logo glides into the navbar's top-left slot.
+   intro.js sets the logo's end transform inline. */
+.intro.is-flying {
+    pointer-events: none;
+}
+
+.intro.is-flying::before {
+    opacity: 0;
+}
+
+.intro.is-flying .intro-skip {
+    opacity: 0;
+}
+
+.intro.is-flying .intro-nexus {
+    animation: none;
+    filter: drop-shadow(0 0 0 rgba(120, 190, 255, 0));
+    transition: transform 0.9s cubic-bezier(0.65, 0, 0.25, 1), filter 0.9s ease;
+}
+
+/* Hide the real navbar logo while the flying one is on its way, so there's only one */
+html.nexus-flying #siteNav .navbar-brand img {
+    visibility: hidden;
 }
 
 .intro-skip {
@@ -385,9 +479,10 @@ html.intro-active .intro {
     color: rgba(255, 255, 255, 0.55);
     font-size: 0.85rem;
     letter-spacing: 0.5px;
+    transition: opacity 0.3s ease;
 }
 
-/* Fade the whole intro out to reveal the page */
+/* Fade the whole intro out to reveal the page (used when skipping) */
 .intro.is-leaving {
     opacity: 0;
     pointer-events: none;

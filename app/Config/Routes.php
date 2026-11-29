@@ -17,6 +17,7 @@ $routes->post('logout', 'Auth::logout');
 $routes->group('student', static function (RouteCollection $routes) {
     $routes->get('/', 'Student::index');
     $routes->get('search', 'Student::search');
+    $routes->post('share', 'Student::share'); // "Share your notes": name + school email, no sign-in
     $routes->get('folder/(:num)', 'Student::category/$1');
     $routes->get('folder/(:num)/(:segment)', 'Student::yearLevel/$1/$2');
     $routes->get('folder/(:num)/(:segment)/(:segment)', 'Student::subject/$1/$2/$3');

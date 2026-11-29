@@ -221,7 +221,7 @@ class MaterialModel extends Model
     /**
      * Published files, either inside one folder or matching a search.
      *
-     * @param array{category?: int, year?: int, subject?: int, q?: string, sort?: string} $opts
+     * @param array{category?: int, year?: int, subject?: int, q?: string, sort?: string, limit?: int} $opts
      */
     public function files(array $opts): array
     {
@@ -250,7 +250,12 @@ class MaterialModel extends Model
 
         $sort = self::SORTS[$opts['sort'] ?? 'newest'] ?? self::SORTS['newest'];
 
-        return $b->orderBy($sort[1], '', false)->get()->getResultArray();
+        $b->orderBy($sort[1], '', false);
+        if (! empty($opts['limit'])) {
+            $b->limit((int) $opts['limit']);
+        }
+
+        return $b->get()->getResultArray();
     }
 
     /** One published file, or null if it does not exist or students may not see it. */

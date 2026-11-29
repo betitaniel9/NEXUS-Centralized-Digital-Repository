@@ -151,6 +151,8 @@ if (! function_exists('review_pill')) {
     {
         return match ($status) {
             'Published'              => ['label' => 'Published',             'class' => 'pill-soft-green'],
+            'Pending Review',
+            'Under Technical Review' => ['label' => 'With Committee',        'class' => 'pill-soft-blue'],
             'Pending Secretary'      => ['label' => 'With Secretary',        'class' => 'pill-soft-amber'],
             'Pending Vice President' => ['label' => 'With Vice President',   'class' => 'pill-soft-amber'],
             'Pending President'      => ['label' => 'With President',        'class' => 'pill-soft-amber'],

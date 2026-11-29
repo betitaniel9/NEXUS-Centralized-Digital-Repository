@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Controllers\Committee;
+use App\Models\SubmissionModel;
+use Tests\Support\NexusTestCase;
+
+/**
+ * Approval page (app/Controllers/Approvals.php): Secretary → Vice President → President → Published,
+ * and the whole journey from a student's shared notes to the library.
+ */
+final class ApprovalFlowTest extends NexusTestCase
+{
+    public const OFFICER_STAGES = [
+        'Secretary'      => ['Pending Secretary', 'Pending Vice President'],
+        'Vice-President' => ['Pending Vice President', 'Pending President'],
+        'President'      => ['Pending President', 'Published'],
+    ];
+
+    public static function officers(): array
+    {
+        $rows = [];
+        foreach (self::OFFICER_STAGES as $role => [$from, $to]) {
+            $rows[$role] = [$role, $from, $to];
+        }
+
+        return $rows;
+    }
+
+    // ---------------------------------------------------------------- page
+
+    /** @dataProvider officers */
+    public function testEachOfficerSeesOnlyFilesAtTheirStage(string $role, string $from): void
+    {
+        foreach (array_column(self::OFFICER_STAGES, 0) as $status) {
+            $this->createMaterial(['title' => 'File at ' . $status], $status);
+        }
+        $this->loginAs($role);
+
+        $result = $this->get('approval');
+        $result->assertOK();
+        foreach (array_column(self::OFFICER_STAGES, 0) as $status) {
+            $status === $from ? $result->assertSee('File at ' . $status) : $result->assertDontSee('File at ' . $status);
+        }
+    }
+
+    public function testAdminSeesEveryStage(): void
+    {
+        foreach (array_column(self::OFFICER_STAGES, 0) as $status) {
+            $this->createMaterial(['title' => 'File at ' . $status], $status);
+        }
+        $this->createMaterial(['title' => 'Not yet reviewed'], 'Pending Review');
+        $this->loginAs('Admin');
+
+        $result = $this->get('approval');
+        foreach (array_column(self::OFFICER_STAGES, 0) as $status) {
+            $result->assertSee('File at ' . $status);
+        }
+        $result->assertDontSee('Not yet reviewed');
+    }
+
+    public function testRolesWithoutAStageSeeNothingToApprove(): void
+    {
+        $m = $this->createMaterial(['title' => 'Zebra Notes'], 'Pending Secretary');
+
+        foreach (['Repository Manager', 'Technical Committee'] as $role) {
+            $this->loginAs($role);
+            $body = $this->get('approval')->getBody();
+            $this->assertStringNotContainsString('Zebra Notes', $body, $role);
+            $this->assertStringContainsString('Approvals are done by the Secretary', $body, $role);
+        }
+    }
+
+    public function testApprovalPageFilters(): void
+    {
+        // The "oldest file" stat ignores filters, so check the approve links of the listed cards
+        $a = $this->createMaterial(['title' => 'Alpha Pdf', 'file_name' => 'a.pdf', 'file_type' => 'pdf'], 'Pending Secretary');
+        $b = $this->createMaterial(['title' => 'Beta Docx', 'file_name' => 'b.docx', 'file_type' => 'docx'], 'Pending Secretary');
+        $this->loginAs('Secretary');
+        $card = fn (array $m) => '<h3>' . $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRow()->title . '</h3>';
+
+        $q = $this->get('approval?q=Alpha')->getBody();
+        $this->assertStringContainsString($card($a), $q);
+        $this->assertStringNotContainsString($card($b), $q);
+
+        $type = $this->get('approval?file_type=DOCX')->getBody();
+        $this->assertStringContainsString($card($b), $type);
+        $this->assertStringNotContainsString($card($a), $type);
+    }
+
+    // ---------------------------------------------------------------- approve / return
+
+    /** @dataProvider officers */
+    public function testOfficerApprovesToTheNextStage(string $role, string $from, string $to): void
+    {
+        $m    = $this->createMaterial(['title' => 'Moving File'], $from);
+        $user = $this->loginAs($role);
+
+        $result = $this->post("approval/{$m['submission_id']}/approve", ['remarks' => 'Looks good']);
+
+        $this->assertRedirectsTo($result, 'approval');
+        $this->assertFlash('success', $to === 'Published' ? 'now published in the student library' : 'is approved and sent to the');
+        $this->assertSame($to, $this->submissionStatus($m['submission_id']));
+        $this->assertSame(1, $this->countRows('approvals', [
+            'submission_id' => $m['submission_id'], 'approver_id' => $user['user_id'],
+            'role_id' => array_search($role, self::ROLES, true), 'decision' => 'Approved', 'remarks' => 'Looks good',
+        ]));
+    }
+
+    /** @dataProvider officers */
+    public function testOfficerReturnsWithRemarks(string $role, string $from): void
+    {
+        $m = $this->createMaterial([], $from);
+        $this->loginAs($role);
+
+        $this->post("approval/{$m['submission_id']}/return", ['remarks' => 'Wrong section']);
+
+        $this->assertFlash('success', 'returned to the Technical Committee');
+        $this->assertSame('Revision Required', $this->submissionStatus($m['submission_id']));
+        $row = $this->db->table('submissions')->where('submission_id', $m['submission_id'])->get()->getRow();
+        $this->assertSame('Wrong section', $row->rejection_reason);
+        $this->assertSame(1, $this->countRows('approvals', ['decision' => 'Revision Required']));
+        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'submission_returned']));
+    }
+
+    public function testReturnNeedsRemarks(): void
+    {
+        $m = $this->createMaterial([], 'Pending Secretary');
+        $this->loginAs('Secretary');
+
+        $this->post("approval/{$m['submission_id']}/return", ['remarks' => '   ']);
+
+        $this->assertFlash('error', 'write why');
+        $this->assertSame('Pending Secretary', $this->submissionStatus($m['submission_id']));
+    }
+
+    public function testRemarksTooLongAreRejected(): void
+    {
+        $m = $this->createMaterial([], 'Pending Secretary');
+        $this->loginAs('Secretary');
+
+        $this->post("approval/{$m['submission_id']}/approve", ['remarks' => str_repeat('x', 2001)]);
+        $this->assertFlash('error', 'too long');
+
+        $this->post("approval/{$m['submission_id']}/return", ['remarks' => str_repeat('x', 2001)]);
+        $this->assertFlash('error', 'too long');
+
+        $this->assertSame('Pending Secretary', $this->submissionStatus($m['submission_id']));
+    }
+
+    public static function wrongStages(): array
+    {
+        return [
+            'Secretary on VP stage'        => ['Secretary', 'Pending Vice President'],
+            'Secretary on President stage' => ['Secretary', 'Pending President'],
+            'VP on Secretary stage'        => ['Vice-President', 'Pending Secretary'],
+            'President on Secretary stage' => ['President', 'Pending Secretary'],
+            'President on VP stage'        => ['President', 'Pending Vice President'],
+            'Committee on Secretary stage' => ['Technical Committee', 'Pending Secretary'],
+            'Repo Manager'                 => ['Repository Manager', 'Pending Secretary'],
+            'anyone on committee review'   => ['Admin', 'Pending Review'],
+            'anyone on published'          => ['Admin', 'Published'],
+            'anyone on returned'           => ['Admin', 'Revision Required'],
+        ];
+    }
+
+    /** @dataProvider wrongStages */
+    public function testOfficersCannotActOutsideTheirStage(string $role, string $status): void
+    {
+        $m = $this->createMaterial([], $status);
+        $this->loginAs($role);
+
+        $this->post("approval/{$m['submission_id']}/approve");
+        $this->assertFlash('error', 'not waiting for your approval');
+
+        $this->post("approval/{$m['submission_id']}/return", ['remarks' => 'no']);
+        $this->assertSame($status, $this->submissionStatus($m['submission_id']));
+        $this->assertSame(0, $this->countRows('approvals'));
+    }
+
+    public function testAdminCanApproveAtEveryStage(): void
+    {
+        $m     = $this->createMaterial(['title' => 'Admin Pushes'], 'Pending Secretary');
+        $admin = $this->loginAs('Admin');
+
+        foreach (['Pending Vice President', 'Pending President', 'Published'] as $next) {
+            $this->post("approval/{$m['submission_id']}/approve");
+            $this->assertSame($next, $this->submissionStatus($m['submission_id']));
+            $this->actAs($admin);
+        }
+        $this->assertSame(3, $this->countRows('approvals', ['approver_id' => $admin['user_id']]));
+    }
+
+    public function testFileCannotBeApprovedTwice(): void
+    {
+        $m    = $this->createMaterial([], 'Pending Secretary');
+        $user = $this->loginAs('Secretary');
+
+        $this->post("approval/{$m['submission_id']}/approve");
+        $this->actAs($user);
+        $this->post("approval/{$m['submission_id']}/approve");
+
+        $this->assertFlash('error', 'not waiting for your approval');
+        $this->assertSame('Pending Vice President', $this->submissionStatus($m['submission_id']));
+        $this->assertSame(1, $this->countRows('approvals'));
+    }
+
+    public function testModelRefusesStaleDecision(): void
+    {
+        // Two officers open the page; the first one approves; the second click must not move it again.
+        $m     = $this->createMaterial(['title' => 'Race'], 'Pending Secretary');
+        $user  = $this->createUser('Secretary');
+        $model = new SubmissionModel();
+        $stale = $model->findWithDetails($m['submission_id']);
+
+        $this->assertSame('Pending Vice President', $model->decide($stale, 'Secretary', 'Approved', '', $user['user_id']));
+        $this->assertFalse($model->decide($stale, 'Secretary', 'Approved', '', $user['user_id']));
+        $this->assertSame('Pending Vice President', $this->submissionStatus($m['submission_id']));
+        $this->assertSame(1, $this->countRows('approvals'));
+    }
+
+    public function testMissingSubmission(): void
+    {
+        $this->loginAs('Secretary');
+        $this->post('approval/99999/approve');
+
+        $this->assertFlash('error', 'no longer exists');
+    }
+
+    // ---------------------------------------------------------------- whole journey
+
+    public function testStudentNotesTravelAllTheWayToTheLibrary(): void
+    {
+        $cat  = $this->categoryId('Student Contributions');
+        $year = $this->yearId('1st year');
+
+        // 1. Student shares notes (saved the same way the share form saves them)
+        $id = (new SubmissionModel())->createFromStudent('Juan Dela Cruz', '23-12345@g.batstate-u.edu.ph', [
+            'title' => 'Journey Notes', 'category_id' => $cat, 'year_level_id' => $year, 'subject_id' => null,
+            'file_name' => 'journey.pdf', 'file_path' => $this->storedFile('pdf'), 'file_type' => 'pdf', 'file_size' => 20,
+        ], '');
+        $materialId = (int) $this->db->table('submissions')->where('submission_id', $id)->get()->getRow()->material_id;
+
+        $this->get('student/search?q=Journey')->assertDontSee('Journey Notes');
+
+        // 2. Technical Committee accepts it
+        $this->loginAs('Technical Committee');
+        $this->get('review')->assertSee('Journey Notes');
+        $this->post("review/{$id}/accept", ['checks' => Committee::CHECKLIST]);
+        $this->assertSame('Pending Secretary', $this->submissionStatus($id));
+
+        // 3–5. Secretary, Vice President and President approve it
+        foreach (['Secretary', 'Vice-President', 'President'] as $role) {
+            $this->get('student/search?q=Journey')->assertDontSee('Journey Notes');
+
+            $this->loginAs($role);
+            $this->get('approval')->assertSee('Journey Notes');
+            $this->post("approval/{$id}/approve");
+        }
+        $this->assertSame('Published', $this->submissionStatus($id));
+
+        // 6. Students can now find, open and download it
+        $this->withSession([]);
+        $this->get('student/search?q=Journey')->assertSee('Journey Notes');
+        $this->get("student/folder/{$cat}/{$year}/general")->assertSee('Journey Notes');
+        $this->get("student/files/{$materialId}/view")->assertStatus(200);
+        $this->get("student/files/{$materialId}/download")->assertStatus(200);
+
+        // Every step is on record
+        $this->assertSame(
+            ['Technical Committee', 'Secretary', 'Vice President', 'President'],
+            array_column($this->db->table('approvals')->where('submission_id', $id)->orderBy('approval_id')->get()->getResultArray(), 'approval_stage')
+        );
+    }
+
+    public function testReturnedFileNeverReachesTheLibrary(): void
+    {
+        $m = $this->createMaterial(['title' => 'Rejected Journey'], 'Pending President');
+        $this->loginAs('President');
+        $this->post("approval/{$m['submission_id']}/return", ['remarks' => 'Copyrighted']);
+
+        $this->withSession([]);
+        $this->get('student/search?q=Rejected')->assertDontSee('Rejected Journey');
+    }
+
+    public function testCommitteeUploadGoesStraightToTheSecretary(): void
+    {
+        $this->loginAs('Technical Committee');
+        $this->post('my-sections/upload', [
+            'title' => 'Committee Upload', 'section_id' => (string) $this->categoryId(), 'link' => 'https://example.com/c.pdf',
+        ]);
+
+        $this->loginAs('Secretary');
+        $this->get('approval')->assertSee('Committee Upload');
+    }
+}

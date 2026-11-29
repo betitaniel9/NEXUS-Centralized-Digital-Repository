@@ -9,13 +9,22 @@ class Auth extends BaseController
     /** Only BatStateU G Suite accounts may sign up or sign in. */
     private const EMAIL_DOMAIN = '@g.batstate-u.edu.ph';
 
+    /**
+     * Login / register design:
+     *   'landing'  = new landing-page style (auth/login_landing.php, auth/register_landing.php, css/auth_landing.css)
+     *   'original' = the first design (auth/login.php, auth/register.php, css/login.css + register.css)
+     * To go back to the original, change this to 'original'. Copies of the original files are in
+     * app/Views/auth/backup/ and public/assets/css/backup/.
+     */
+    private const THEME = 'landing';
+
     public function login()
     {
         if (session()->get('isLoggedIn')) {
             return redirect()->to(base_url(UserModel::homeFor(session()->get('roles') ?? [])));
         }
 
-        return view('auth/login');
+        return view(self::THEME === 'landing' ? 'auth/login_landing' : 'auth/login');
     }
 
     public function register()
@@ -24,7 +33,7 @@ class Auth extends BaseController
             return redirect()->to(base_url(UserModel::homeFor(session()->get('roles') ?? [])));
         }
 
-        return view('auth/register');
+        return view(self::THEME === 'landing' ? 'auth/register_landing' : 'auth/register');
     }
 
     public function attemptLogin()

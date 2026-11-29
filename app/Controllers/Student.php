@@ -4,8 +4,11 @@ namespace App\Controllers;
 
 use App\Libraries\MaterialFiles;
 use App\Models\MaterialModel;
+use App\Models\SubmissionModel;
 use App\Models\UserModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\I18n\Time;
 
 /**
  * Student library: browse published materials by Category → Year level → Subject,
@@ -26,24 +29,38 @@ class Student extends BaseController
 
     // ---------------------------------------------------------------- pages
 
-    /** Library home: every category as a folder. */
+    /** Library home: hero with search, every section as a card, latest files and announcements. */
     public function index(): string
     {
+        $config     = config('Nexus');
         $categories = $this->materials->categorySummaries();
 
-        return $this->page('student/folders', [
-            'title'       => 'All folders',
-            'subtitle'    => 'Pick a section to start browsing.',
-            'crumbs'      => [],
-            'backUrl'     => null,
-            'activeCat'   => null,
-            'folders'     => array_map(fn (array $c) => [
-                'url'   => base_url('student/folder/' . $c['id']),
-                'name'  => $c['name'],
-                'meta'  => $this->countLabel($c['files'], 'file') . ' · ' . $this->countLabel($c['folders'], 'folder'),
-                'color' => $this->color($c['id'], $c['name']),
+        return $this->page('student/home', [
+            'isHome'        => true,
+            'bgPage'        => 'home',
+            'title'         => 'Library',
+            'subtitle'      => '',
+            'crumbs'        => [],
+            'backUrl'       => null,
+            'activeCat'     => null,
+            'sections'      => array_map(fn (array $c) => [
+                'url'         => base_url('student/folder/' . $c['id']),
+                'name'        => $c['name'],
+                'description' => $c['description'] ?: ($config->sections[$c['name']] ?? ''),
+                'icon'        => $config->sectionIcons[$c['name']] ?? 'fa-regular fa-folder',
+                'files'       => $this->countLabel($c['files'], 'file') . ' · ' . $this->countLabel($c['folders'], 'folder'),
+                'color'       => $this->color($c['id'], $c['name']),
             ], $categories),
-            'emptyText'   => 'There are no sections in the library yet.',
+            'latest'        => array_map(
+                fn (array $f) => $this->presentFile($f),
+                $this->materials->files(['sort' => 'newest', 'limit' => 6])
+            ),
+            'announcements' => $config->announcements,
+            'stats'         => [
+                ['value' => number_format(array_sum(array_column($categories, 'files'))), 'label' => 'Files shared'],
+                ['value' => number_format(count($categories)), 'label' => 'Sections'],
+                ['value' => 'Free', 'label' => 'For every CICS student'],
+            ],
         ], $categories);
     }
 
@@ -55,6 +72,7 @@ class Student extends BaseController
         $base       = 'student/folder/' . $categoryId . '/';
 
         return $this->page('student/folders', [
+            'bgPage'    => 'section',
             'title'     => $category['category_name'],
             'subtitle'  => $category['description'] ?: 'Pick a year level.',
             'crumbs'    => [[$category['category_name'], null]],
@@ -79,6 +97,7 @@ class Student extends BaseController
         $base       = 'student/folder/' . $categoryId . '/' . $year . '/';
 
         return $this->page('student/folders', [
+            'bgPage'    => 'year',
             'title'     => $yearName,
             'subtitle'  => $category['category_name'],
             'crumbs'    => [
@@ -111,6 +130,7 @@ class Student extends BaseController
         ]);
 
         return $this->page('student/files', [
+            'bgPage'    => 'subject',
             'title'     => $subjectName,
             'subtitle'  => $category['category_name'] . ' · ' . $yearName,
             'crumbs'    => [
@@ -135,6 +155,7 @@ class Student extends BaseController
         $files      = $q === '' ? [] : $this->materials->files(['q' => mb_substr($q, 0, 100), 'sort' => $sort]);
 
         return $this->page('student/files', [
+            'bgPage'    => 'search',
             'title'     => 'Search results',
             'subtitle'  => $q === ''
                 ? 'Type something in the search bar to find notes and files.'
@@ -163,16 +184,120 @@ class Student extends BaseController
         return MaterialFiles::respond($this->response, $this->fileOr404($id), false);
     }
 
+    // ---------------------------------------------------------------- share notes (no sign-in)
+
+    /**
+     * "Share your notes": a student sends a file with their name and school G Suite email.
+     * It goes to the Technical Committee's Review page (status 'Pending Review').
+     */
+    public function share(): RedirectResponse
+    {
+        $config = config('Nexus');
+        $back   = fn (string $error) => redirect()->back()->withInput()
+            ->with('error', $error)->with('shareOpen', true);
+
+        // Bots fill in every field, including this hidden one: pretend it worked
+        if (trim((string) $this->request->getPost('website')) !== '') {
+            return redirect()->to($this->pageWithoutShare())->with('success', 'Thanks! Your notes were sent to the Technical Committee.');
+        }
+
+        $domain = $config->schoolEmailDomain;
+        $rules  = [
+            'full_name'     => ['label' => 'Name', 'rules' => 'required|min_length[2]|max_length[120]'],
+            'email'         => [
+                'label'  => 'School email',
+                'rules'  => 'required|valid_email|max_length[255]|regex_match[/' . preg_quote($domain, '/') . '$/i]',
+                'errors' => ['regex_match' => 'Use your school G Suite email (ending in ' . $domain . ').'],
+            ],
+            'title'         => ['label' => 'Title', 'rules' => 'required|max_length[255]'],
+            'section_id'    => ['label' => 'Section', 'rules' => 'required|is_natural_no_zero|is_not_unique[categories.category_id]'],
+            'year_level_id' => ['label' => 'Year level', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[year_levels.year_level_id]'],
+            'subject_id'    => ['label' => 'Subject', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[subjects.subject_id]'],
+            'notes'         => ['label' => 'Notes', 'rules' => 'permit_empty|max_length[1000]'],
+            'confirm'       => ['label' => 'Confirmation', 'rules' => 'required',
+                                'errors' => ['required' => 'Please confirm the notes are your own work.']],
+            'file'          => [
+                'label'  => 'File',
+                'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::MAX_KB . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+                'errors' => [
+                    'uploaded' => 'Choose the file to send (it may also be larger than the server allows).',
+                    'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                    'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be sent.',
+                ],
+            ],
+        ];
+
+        if (! $this->validate($rules)) {
+            return $back('Your notes were not sent. ' . implode(' ', $this->validator->getErrors()));
+        }
+
+        // Stop one visitor from flooding the Committee's queue (only valid sends count)
+        if (! service('throttler')->check('share-' . md5($this->request->getIPAddress()), $config->sharesPerHour, HOUR)) {
+            return $back('You have sent several files in a short time. Please try again in an hour.');
+        }
+
+        $name  = preg_replace('/\s+/', ' ', trim((string) $this->request->getPost('full_name')));
+        $email  = strtolower(trim((string) $this->request->getPost('email')));
+        $title  = trim((string) $this->request->getPost('title'));
+        $stored = MaterialFiles::store($this->request->getFile('file'));
+
+        $submissionId = (new SubmissionModel())->createFromStudent($name, $email, [
+            'title'         => $title,
+            'category_id'   => (int) $this->request->getPost('section_id'),
+            'year_level_id' => ((int) $this->request->getPost('year_level_id')) ?: null,
+            'subject_id'    => ((int) $this->request->getPost('subject_id')) ?: null,
+        ] + $stored, trim((string) $this->request->getPost('notes')));
+
+        if ($submissionId === false) {
+            MaterialFiles::discard($stored);
+
+            return $back('Your notes were not sent because of a server error. Please try again.');
+        }
+
+        return redirect()->to($this->pageWithoutShare())
+            ->with('success', 'Thanks, ' . $name . '! "' . $title . '" was sent to the Technical Committee. It will appear in the library once it is approved.');
+    }
+
+    /** The library page the form was sent from, without ?share=1 (so the form doesn't open again). */
+    private function pageWithoutShare(): string
+    {
+        // Read through session() so the session is started (previous_url() alone may not see it yet)
+        $previous = (string) (session()->get('_ci_previous_url') ?? '');
+        $parts    = parse_url($previous);
+        $base     = parse_url(base_url());
+
+        // Only go back to pages of this site
+        if (! isset($parts['path']) || ($parts['host'] ?? '') !== ($base['host'] ?? '')) {
+            return base_url('student');
+        }
+
+        parse_str($parts['query'] ?? '', $query);
+        unset($query['share']);
+
+        return strtok($previous, '?') . ($query === [] ? '' : '?' . http_build_query($query));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private function page(string $view, array $data, array $categories): string
     {
-        $roles = session()->get('roles') ?? [];
+        $roles   = session()->get('roles') ?? [];
+        $options = $this->materials->options();
 
         return view($view, $data + [
-            'categories'   => array_map(fn (array $c) => $c + ['color' => $this->color($c['id'], $c['name'])], $categories),
+            'isHome'       => false,
+            'bgPage'       => 'home', // background pattern: home | section | year | subject | search
+            'categories'   => array_map(fn (array $c) => $c + [
+                'color' => $this->color($c['id'], $c['name']),
+                'icon'  => config('Nexus')->sectionIcons[$c['name']] ?? 'fa-regular fa-folder',
+            ], $categories),
             'searchQuery'  => $data['q'] ?? '',
-            'notesFormUrl' => config('Nexus')->notesFormUrl,
+            // Share form
+            'shareOpen'    => (bool) session()->getFlashdata('shareOpen') || $this->request->getGet('share') === '1',
+            'shareOptions' => $options,
+            'emailDomain'  => config('Nexus')->schoolEmailDomain,
+            'allowedExt'   => MaterialFiles::ALLOWED_EXT,
+            'maxMb'        => (int) (MaterialFiles::MAX_KB / 1024),
             'isLoggedIn'   => (bool) session()->get('isLoggedIn'),
             'firstName'    => (string) session()->get('first_name'),
             'lastName'     => (string) session()->get('last_name'),
@@ -200,6 +325,7 @@ class Student extends BaseController
             'typeName' => $isLink ? 'Link' : $this->typeName($ext),
             'size'     => $isLink ? '—' : format_bytes((int) $f['file_size']),
             'added'    => $f['created_at'] ? date('M j, Y', strtotime($f['created_at'])) : '—',
+            'ago'      => $f['created_at'] ? Time::parse($f['created_at'])->humanize() : '',
             'color'    => $this->color((int) $f['category_id'], $f['category_name']),
             'preview'  => $preview,
             'viewUrl'  => base_url('student/files/' . (int) $f['material_id'] . '/view'),

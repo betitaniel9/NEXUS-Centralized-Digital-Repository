@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Student library background: soft contour lines (topographic style), navy + teal, very faint.
+       Used by body.lib::before in student.css. -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Top right: wide flowing lines -->
+    <g stroke="#0C3347" stroke-opacity="0.07" stroke-width="1.2">
+      <path d="M560 -20 C 760 90, 900 40, 1060 120 S 1340 260, 1480 200"/>
+      <path d="M600 -40 C 790 70, 930 20, 1090 100 S 1360 230, 1480 170"/>
+      <path d="M640 -60 C 820 50, 960 0, 1120 80 S 1380 200, 1480 140"/>
+      <path d="M700 -70 C 860 30, 990 -10, 1150 60 S 1400 170, 1480 110"/>
+      <path d="M520 0 C 730 110, 870 60, 1030 140 S 1320 290, 1480 230"/>
+      <path d="M480 20 C 700 130, 840 80, 1000 160 S 1300 320, 1480 260"/>
+    </g>
+    <g stroke="#1d5f80" stroke-opacity="0.09" stroke-width="1.4">
+      <path d="M440 40 C 670 150, 810 100, 970 180 S 1280 350, 1480 290"/>
+      <path d="M400 60 C 640 170, 780 120, 940 200 S 1260 380, 1480 320"/>
+    </g>
+
+    <!-- Bottom left: contour rings around a soft hill -->
+    <g stroke="#0C3347" stroke-opacity="0.06" stroke-width="1.2">
+      <path d="M-40 640 C 80 560, 240 580, 320 660 S 420 860, 300 940"/>
+      <path d="M-40 600 C 100 510, 280 530, 370 630 S 480 860, 350 960"/>
+      <path d="M-40 560 C 120 460, 320 480, 420 600 S 540 860, 400 980"/>
+      <path d="M-40 520 C 140 410, 360 430, 470 570 S 600 870, 460 1000"/>
+      <path d="M-40 480 C 160 360, 400 380, 520 540 S 660 880, 520 1020"/>
+    </g>
+    <g stroke="#1d5f80" stroke-opacity="0.08" stroke-width="1.4">
+      <path d="M-40 690 C 60 620, 200 630, 270 700 S 350 860, 250 920"/>
+      <path d="M-40 440 C 180 310, 440 330, 570 510 S 720 890, 580 1040"/>
+    </g>
+
+    <!-- Middle right: a few long, gentle lines crossing behind the content -->
+    <g stroke="#7cc8e6" stroke-opacity="0.14" stroke-width="1">
+      <path d="M900 520 C 1040 470, 1180 560, 1320 520 S 1440 470, 1500 500"/>
+      <path d="M880 560 C 1030 510, 1170 600, 1310 560 S 1440 510, 1500 540"/>
+      <path d="M860 600 C 1020 550, 1160 640, 1300 600 S 1440 550, 1500 580"/>
+    </g>
+  </g>
+</svg>

@@ -18,14 +18,11 @@ class Home extends BaseController
             // Database not reachable: folders just link to the library home.
         }
 
-        $formUrl = config('Nexus')->notesFormUrl;
-
         return view('landing/index', [
             'libraryUrl'   => base_url('student'),
             'categoryUrls' => $categoryUrls,
-            // "Share your notes": the Google Form if set, otherwise the library (which explains how to share).
-            'shareUrl'     => $formUrl !== '' ? $formUrl : base_url('student'),
-            'shareIsForm'  => $formUrl !== '',
+            // "Share your notes" opens the library with its share form already open
+            'shareUrl'     => base_url('student?share=1'),
         ]);
     }
 }

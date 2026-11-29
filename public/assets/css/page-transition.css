@@ -1,7 +1,8 @@
 /* =========================================================
-   Landing page → Student library: cursor "click" intro.
-   A cursor drops from the top of the screen to the centre and clicks,
-   then the library opens in a circle from that point (see page-transition.js).
+   Landing page → Student library intro.
+   A navy screen shows the CICS logo (with the NEXUS logo under it); a cursor drops from the top
+   onto the CICS logo and clicks it, then the library opens in a circle from the logo
+   (see page-transition.js).
    ========================================================= */
 .nx-cursor-layer {
     position: fixed;
@@ -42,3 +43,81 @@
     border: 0;
     background: rgba(246, 180, 52, 0.45);
 }
+
+/* ---------------------------------------------------------
+   Logo intro: navy screen, CICS logo (gets clicked) + NEXUS logo
+   --------------------------------------------------------- */
+/* Gradients can't transition, so the whole layer fades in instead */
+.nx-intro,
+.nx-intro.is-dim {
+    background:
+        radial-gradient(circle at var(--x) var(--y), rgba(29, 95, 128, 0.6) 0, rgba(12, 51, 71, 0) 60%),
+        rgba(12, 51, 71, 0.95);
+}
+.nx-intro { opacity: 0; transition: opacity 0.35s ease; }
+.nx-intro.is-dim { opacity: 1; }
+
+/* CICS logo: centred on (--x, --y) */
+.nx-logo {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 0 5px rgba(246, 180, 52, 0.9), 0 18px 40px rgba(0, 0, 0, 0.35);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    overflow: hidden;
+}
+.nx-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.nx-logo-glow {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: calc(var(--size) * 2.2);
+    height: calc(var(--size) * 2.2);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(246, 180, 52, 0.28), rgba(246, 180, 52, 0) 65%);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+}
+
+/* NEXUS wordmark + caption under the logo */
+.nx-word {
+    position: absolute;
+    left: var(--x);
+    top: calc(var(--y) + var(--size) / 2 + 14px);
+    width: calc(var(--size) * 1.45);
+    height: auto;
+    transform: translate(-50%, 12px);
+    opacity: 0;
+}
+.nx-caption {
+    position: absolute;
+    left: var(--x);
+    top: calc(var(--y) + var(--size) / 2 + var(--size) * 0.82 + 22px);
+    color: rgba(255, 255, 255, 0.75);
+    font: 500 13px/1.2 "Space Grotesk", system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    transform: translate(-50%, 12px);
+    opacity: 0;
+}
+
+/* In the intro the cursor tip lands on the logo, and the rings wrap the logo */
+.nx-intro .nx-cursor { left: var(--tx); top: var(--ty); opacity: 0; }
+.nx-intro .nx-ring {
+    left: var(--x);
+    top: var(--y);
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    border-width: 4px;
+}
+.nx-intro .nx-ring-fill { background: rgba(246, 180, 52, 0.35); }
+/* White cursor so it shows against the navy screen while it falls */
+.nx-intro .nx-cursor path { fill: #ffffff; stroke: #0C3347; stroke-width: 1.4; }
+.nx-intro .nx-cursor { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45)); }

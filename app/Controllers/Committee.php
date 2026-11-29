@@ -47,53 +47,109 @@ class Committee extends CouncilController
 
     public function review(): string
     {
+        $filters = $this->currentFilters();
+        $model   = new SubmissionModel();
+        $options = (new MaterialModel())->options();
+
+        $queue = $model->reviewQueue($filters);
+        $all   = ($filters['repository'] === '' && $filters['year_level'] === '') ? $queue : $model->reviewQueue();
+        $week  = $model->reviewerWeek((int) session()->get('user_id'));
+
+        // Oldest = submitted longest ago; submitted_days is worked out by the database (its clock / time zone)
+        $oldest = null;
+        foreach ($all as $r) {
+            if ($oldest === null || $r['submitted_at'] < $oldest['submitted_at']) {
+                $oldest = $r;
+            }
+        }
+        $daysSince = static fn (array $r) => max(0, (int) $r['submitted_days']);
+
         return $this->render('committee/review', 'review', 'Review', 'Check student submissions before sending accepted files to the Secretary', [
             'stats' => [
-                'toReview'      => null, // pending items in this member's assigned sections
-                'acceptedWeek'  => null, // accepted by this member in the last 7 days
-                'returnedWeek'  => null, // returned by this member in the last 7 days
-                'oldestDays'    => null,
-                'oldestTitle'   => null,
+                'toReview'     => count($all),
+                'acceptedWeek' => $week['accepted'],
+                'returnedWeek' => $week['returned'],
+                'oldestDays'   => $oldest ? $daysSince($oldest) : null,
+                'oldestTitle'  => $oldest['title'] ?? null,
             ],
-            'overdueCount' => 0, // items waiting more than 5 days (shows the amber notice)
+            'overdueCount' => count(array_filter($all, static fn ($r) => $daysSince($r) > 5)),
 
-            // TODO(db): submissions at 'Pending Review' / 'Under Technical Review' in this member's sections.
-            // [['id' => int, 'title' => '...', 'section' => '...', 'yearLevel' => '2nd Year', 'subject' => '...',
-            //   'student' => '...', 'submittedAt' => '2026-10-31', 'daysWaiting' => int,
-            //   'fileType' => 'PDF', 'fileSize' => bytes, 'fileUrl' => '...'], ...]
-            'queue' => [],
+            'queue' => array_map(static fn (array $r) => [
+                'id'          => (int) $r['submission_id'],
+                'title'       => $r['title'],
+                'section'     => $r['category_name'],
+                'yearLevel'   => $r['year_level_name'] ?? 'All years',
+                'subject'     => $r['subject_name'] ?? 'General',
+                'student'     => trim(($r['first_name'] ?? '') . ' ' . ($r['Last_name'] ?? '')) ?: 'Unknown',
+                'submittedAt' => $r['submitted_at'],
+                'daysWaiting' => $daysSince($r),
+                'fileType'    => MaterialFiles::externalUrl($r) !== null ? 'link' : (MaterialFiles::extension($r) ?: 'file'),
+                'fileSize'    => (int) $r['file_size'],
+                'fileUrl'     => base_url('council/files/' . (int) $r['material_id']),
+            ], $queue),
 
             'checklist'     => self::CHECKLIST,
             'returnReasons' => self::RETURN_REASONS,
 
-            'filters'      => $this->currentFilters(),
-            'repositories' => [], // this member's assigned sections: [['id' => int, 'name' => '...'], ...]
-            'yearLevels'   => [],
+            'filters'      => $filters,
+            'repositories' => $options['repositories'],
+            'yearLevels'   => $options['yearLevels'],
 
-            // Set by accept()/returnFile() on success to show the result pop-up (see the TODOs there).
+            // Set by accept() / returnFile() to show the result pop-up
             'result' => session()->getFlashdata('result'),
         ]);
     }
 
+    /** Committee accepts a student submission (all checklist items ticked) → Secretary. */
     public function accept(int $submissionId): RedirectResponse
     {
-        // TODO(db): require all CHECKLIST items in the POST ('checks[]'), then
-        //   - set this member's approvals row (stage 'Technical Committee') to decision 'Approved', reviewed_at NOW()
-        //   - set submissions.submission_status = 'Pending Secretary'
-        //   - insert an activity_logs row
-        // then: return redirect()->to(base_url('review'))->with('result', [
-        //   'type' => 'accepted', 'title' => ..., 'student' => ..., 'section' => ..., 'yearLevel' => ...]);
-        return $this->notConnected();
+        $checks = (array) $this->request->getPost('checks');
+        if (array_diff(self::CHECKLIST, $checks) !== []) {
+            return redirect()->to(base_url('review'))->with('error', 'Tick every checklist item before accepting the file.');
+        }
+
+        return $this->reviewDecision($submissionId, 'Approved', '', null);
     }
 
+    /** Committee returns a student submission with a reason and remarks. */
     public function returnFile(int $submissionId): RedirectResponse
     {
-        // TODO(db): validate 'reason' (one of RETURN_REASONS) and 'remarks', then
-        //   - approvals row → decision 'Rejected' (or 'Revision Required'), remarks
-        //   - submissions.submission_status = 'Revision Required', rejection_reason = "<reason>: <remarks>"
-        // then: ->with('result', ['type' => 'returned', 'title' => ..., 'student' => ..., 'section' => ...,
-        //   'yearLevel' => ..., 'reason' => ..., 'remarks' => ...]);
-        return $this->notConnected();
+        $reason  = (string) $this->request->getPost('reason');
+        $remarks = trim((string) $this->request->getPost('remarks'));
+
+        if (! in_array($reason, self::RETURN_REASONS, true)) {
+            return redirect()->to(base_url('review'))->with('error', 'Choose a reason for returning the file.');
+        }
+        if ($remarks === '' || mb_strlen($remarks) > 1000) {
+            return redirect()->to(base_url('review'))->with('error', 'Write remarks (up to 1000 characters) explaining what to fix.');
+        }
+
+        return $this->reviewDecision($submissionId, 'Revision Required', $remarks, $reason);
+    }
+
+    private function reviewDecision(int $submissionId, string $decision, string $remarks, ?string $reason): RedirectResponse
+    {
+        $model      = new SubmissionModel();
+        $submission = $model->findWithDetails($submissionId);
+        if ($submission === null) {
+            return redirect()->to(base_url('review'))->with('error', 'That submission no longer exists.');
+        }
+
+        $saved = $model->reviewDecide($submission, $decision, $reason !== null ? $reason . ': ' . $remarks : '', (int) session()->get('user_id'));
+        if ($saved === false) {
+            return redirect()->to(base_url('review'))
+                ->with('error', 'This submission was already reviewed by someone else. The list has been refreshed.');
+        }
+
+        return redirect()->to(base_url('review'))->with('result', [
+            'type'      => $decision === 'Approved' ? 'accepted' : 'returned',
+            'title'     => $submission['title'],
+            'student'   => trim(($submission['first_name'] ?? '') . ' ' . ($submission['Last_name'] ?? '')) ?: 'the student',
+            'section'   => $submission['category_name'],
+            'yearLevel' => $submission['year_level_name'] ?? 'All years',
+            'reason'    => $reason,
+            'remarks'   => $remarks,
+        ]);
     }
 
     // ---------------------------------------------------------------- My sections
@@ -117,7 +173,7 @@ class Committee extends CouncilController
                 'total'    => count($all),
                 'sections' => null,
                 'active'   => $count(static fn ($m) => $m['status'] === 'Published'),
-                'review'   => $count(static fn ($m) => SubmissionModel::stageForStatus($m['status']) !== null),
+                'review'   => $count(static fn ($m) => SubmissionModel::stageForStatus($m['status']) !== null || in_array($m['status'], SubmissionModel::REVIEW_STATUSES, true)),
                 'returned' => $count(static fn ($m) => in_array($m['status'], ['Revision Required', 'Rejected'], true)),
             ],
 

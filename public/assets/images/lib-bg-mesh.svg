@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Student library background (mesh: search page). Used as a mask in student.css: the line colour comes from the page (section tint). -->
+  <g fill="none" stroke="#000" stroke-linecap="round">
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 -100 Q 720 160 1480 -100"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 10 Q 720 270 1480 10"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 120 Q 720 380 1480 120"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 230 Q 720 490 1480 230"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 340 Q 720 600 1480 340"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 450 Q 720 710 1480 450"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 560 Q 720 820 1480 560"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 670 Q 720 930 1480 670"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 780 Q 720 1040 1480 780"/>
+    <path stroke-opacity="0.09" stroke-width="1" d="M-40 890 Q 720 1150 1480 890"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M-60 -40 Q 120 450 -60 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M75 -40 Q 255 450 75 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M210 -40 Q 390 450 210 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M345 -40 Q 525 450 345 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M480 -40 Q 660 450 480 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M615 -40 Q 795 450 615 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M750 -40 Q 930 450 750 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M885 -40 Q 1065 450 885 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M1020 -40 Q 1200 450 1020 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M1155 -40 Q 1335 450 1155 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M1290 -40 Q 1470 450 1290 940"/>
+    <path stroke-opacity="0.07" stroke-width="1" d="M1425 -40 Q 1605 450 1425 940"/>
+  </g>
+</svg>

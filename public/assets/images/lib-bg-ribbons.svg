@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Student library background (ribbons: subject / files page). Used as a mask in student.css: the line colour comes from the page (section tint). -->
+  <g fill="none" stroke="#000" stroke-linecap="round">
+    <path stroke-opacity="0.18" stroke-width="1.6" d="M-500 960 C -120 640, 20 360, 500 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-430 960 C -50 640, 90 360, 570 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-360 960 C 20 640, 160 360, 640 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-290 960 C 90 640, 230 360, 710 -60"/>
+    <path stroke-opacity="0.18" stroke-width="1.6" d="M-220 960 C 160 640, 300 360, 780 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-150 960 C 230 640, 370 360, 850 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-80 960 C 300 640, 440 360, 920 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M-10 960 C 370 640, 510 360, 990 -60"/>
+    <path stroke-opacity="0.18" stroke-width="1.6" d="M60 960 C 440 640, 580 360, 1060 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M130 960 C 510 640, 650 360, 1130 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M200 960 C 580 640, 720 360, 1200 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M270 960 C 650 640, 790 360, 1270 -60"/>
+    <path stroke-opacity="0.18" stroke-width="1.6" d="M340 960 C 720 640, 860 360, 1340 -60"/>
+    <path stroke-opacity="0.09" stroke-width="1.1" d="M410 960 C 790 640, 930 360, 1410 -60"/>
+  </g>
+</svg>

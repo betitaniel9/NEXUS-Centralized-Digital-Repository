@@ -7,9 +7,11 @@ use CodeIgniter\Database\RawSql;
 use CodeIgniter\Model;
 
 /**
- * Review workflow for materials uploaded by the Technical Committee:
+ * Review workflow:
  *
- *   Committee uploads → Pending Secretary → Pending Vice President → Pending President → Published
+ *   Student sends notes (library form) → Pending Review → Committee accepts →
+ *   Committee uploads ─────────────────────────────────────────────────────→ Pending Secretary
+ *   → Pending Vice President → Pending President → Published
  *
  * Any officer can return a file instead (status 'Revision Required' + remarks).
  * Every decision is kept as a row in `approvals`; the student library only shows 'Published' files.
@@ -90,6 +92,96 @@ class SubmissionModel extends Model
         ]);
     }
 
+    // ---------------------------------------------------------------- Student submission (no account needed)
+
+    /** Statuses of student submissions waiting for the Technical Committee (Review page). */
+    public const REVIEW_STATUSES = ['Pending Review', 'Under Technical Review'];
+
+    /**
+     * Saves notes sent from the library's "Share your notes" form. Students do not sign in, but the schema
+     * needs a users row for submitted_by / uploaded_by, so the school email is looked up and, if it is new,
+     * a Student record is created for it with an unusable random password (it cannot be used to log in).
+     *
+     * @param array $material materials columns (title, category_id, year_level_id, subject_id, file_*)
+     * @return int|false New submission_id
+     */
+    public function createFromStudent(string $fullName, string $email, array $material, string $notes)
+    {
+        $db = $this->db;
+        $db->transStart();
+
+        $user = $db->table('users')->select('user_id')->where('email', $email)->get()->getRowArray();
+        if ($user === null) {
+            $parts = preg_split('/\s+/', trim($fullName));
+            $last  = count($parts) > 1 ? array_pop($parts) : '';
+
+            $db->table('users')->insert([
+                'first_name' => mb_substr(implode(' ', $parts), 0, 255),
+                'Last_name'  => mb_substr($last, 0, 255),
+                'email'      => $email,
+                'password'   => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
+            ]);
+            $userId = (int) $db->insertID();
+            $db->table('user_roles')->insert(['user_id' => $userId, 'role_id' => UserModel::STUDENT_ROLE_ID]);
+        } else {
+            $userId = (int) $user['user_id'];
+        }
+
+        $db->table('materials')->insert($material + ['uploaded_by' => $userId]);
+        $materialId = (int) $db->insertID();
+
+        $db->table('submissions')->insert([
+            'material_id'       => $materialId,
+            'submitted_by'      => $userId,
+            'submission_status' => 'Pending Review',
+            'submission_notes'  => mb_substr('Sent by ' . $fullName . ' <' . $email . '> from the library.'
+                . ($notes !== '' ? "\n\n" . $notes : ''), 0, 65535),
+        ]);
+        $submissionId = (int) $db->insertID();
+
+        $this->log($userId, 'material_submitted', $fullName . ' sent "' . $material['title'] . '" for review.', 'submission', $submissionId);
+
+        $db->transComplete();
+
+        return $db->transStatus() ? $submissionId : false;
+    }
+
+    /**
+     * Student submissions waiting for the Technical Committee.
+     *
+     * @param array $filters repository (category id), year_level (id), sort ('oldest' | 'newest')
+     */
+    public function reviewQueue(array $filters = []): array
+    {
+        $b = $this->withDetails()->select('sb.submission_notes')->whereIn('sb.submission_status', self::REVIEW_STATUSES);
+
+        if (ctype_digit((string) ($filters['repository'] ?? ''))) {
+            $b->where('m.category_id', (int) $filters['repository']);
+        }
+        if (ctype_digit((string) ($filters['year_level'] ?? ''))) {
+            $b->where('m.year_level_id', (int) $filters['year_level']);
+        }
+
+        return $b->orderBy('sb.submitted_at', ($filters['sort'] ?? '') === 'newest' ? 'DESC' : 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /** Accepted / returned by this committee member in the last 7 days. */
+    public function reviewerWeek(int $userId): array
+    {
+        $count = fn (string $decision) => $this->db->table('approvals a')
+            ->join('submissions sb', 'sb.submission_id = a.submission_id')
+            ->where('a.approver_id', $userId)
+            ->where('a.approval_stage', 'Technical Committee')
+            ->where('a.decision', $decision)
+            ->where('a.reviewed_at >= NOW() - INTERVAL 7 DAY', null, false)
+            // Committee's own uploads also get an 'Approved' row; only count reviews of others' submissions
+            ->where('sb.submitted_by <>', $userId)
+            ->countAllResults();
+
+        return ['accepted' => $count('Approved'), 'returned' => $count('Revision Required')];
+    }
+
     // ---------------------------------------------------------------- Committee upload
 
     /**
@@ -140,6 +232,7 @@ class SubmissionModel extends Model
         return $this->db->table('submissions sb')
             ->select('sb.submission_id, sb.submission_status, sb.submitted_at, sb.updated_at, sb.rejection_reason,
                       TIMESTAMPDIFF(DAY, sb.updated_at, NOW()) AS waiting_days,
+                      TIMESTAMPDIFF(DAY, sb.submitted_at, NOW()) AS submitted_days,
                       m.material_id, m.title, m.file_name, m.file_path, m.file_type, m.file_size,
                       c.category_id, c.category_name, y.year_level_name, s.subject_name,
                       u.first_name, u.Last_name')
@@ -249,15 +342,45 @@ class SubmissionModel extends Model
             return false;
         }
 
-        $newStatus = $decision === 'Approved' ? $stage['next'] : 'Revision Required';
+        return $this->move($submission, [$stage['status']], $roleName, $stage['stage'],
+            $decision === 'Approved' ? $stage['next'] : 'Revision Required', $decision, $remarks, $userId);
+    }
+
+    /**
+     * Technical Committee decision on a student submission (Review page).
+     * Accept → Pending Secretary; return → Revision Required.
+     *
+     * @param string $decision 'Approved' | 'Revision Required'
+     * @return string|false New submission_status
+     */
+    public function reviewDecide(array $submission, string $decision, string $remarks, int $userId)
+    {
+        if (! in_array($submission['submission_status'], self::REVIEW_STATUSES, true)) {
+            return false;
+        }
+
+        return $this->move($submission, self::REVIEW_STATUSES, 'Technical Committee', 'Technical Committee',
+            $decision === 'Approved' ? 'Pending Secretary' : 'Revision Required', $decision, $remarks, $userId);
+    }
+
+    /**
+     * Moves a submission to $newStatus and records the decision in `approvals` + `activity_logs`.
+     *
+     * @param list<string> $fromStatuses It must still be at one of these (another reviewer may have been faster)
+     * @return string|false
+     */
+    private function move(array $submission, array $fromStatuses, string $roleName, string $stageName,
+                          string $newStatus, string $decision, string $remarks, int $userId)
+    {
+        $stage = ['stage' => $stageName];
 
         $db = $this->db;
         $db->transBegin();
 
-        // Only move it if it is still at this stage (e.g. two officers clicking at the same time)
+        // Only move it if it is still at this stage (e.g. two reviewers clicking at the same time)
         $db->table('submissions')
             ->where('submission_id', (int) $submission['submission_id'])
-            ->where('submission_status', $stage['status'])
+            ->whereIn('submission_status', $fromStatuses)
             ->update([
                 'submission_status' => $newStatus,
                 'rejection_reason'  => $decision === 'Approved' ? null : $remarks,
@@ -333,7 +456,7 @@ class SubmissionModel extends Model
         $statusSql = "COALESCE(ls.submission_status, 'Published')";
         match ($filters['status'] ?? '') {
             'active'   => $b->where("{$statusSql} = 'Published'", null, false),
-            'review'   => $b->whereIn('ls.submission_status', array_column(self::STAGES, 'status')),
+            'review'   => $b->whereIn('ls.submission_status', array_merge(self::REVIEW_STATUSES, array_column(self::STAGES, 'status'))),
             'returned' => $b->whereIn('ls.submission_status', ['Revision Required', 'Rejected']),
             default    => null,
         };

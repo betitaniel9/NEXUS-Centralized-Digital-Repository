@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Student library background (arcs: year level page). Used as a mask in student.css: the line colour comes from the page (section tint). -->
+  <g fill="none" stroke="#000" stroke-linecap="round">
+    <circle cx="1440" cy="0" r="140" stroke-opacity="0.160" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="195" stroke-opacity="0.149" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="250" stroke-opacity="0.138" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="305" stroke-opacity="0.127" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="360" stroke-opacity="0.116" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="415" stroke-opacity="0.105" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="470" stroke-opacity="0.094" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="525" stroke-opacity="0.083" stroke-width="1.2"/>
+    <circle cx="1440" cy="0" r="580" stroke-opacity="0.072" stroke-width="1.2"/>
+    <circle cx="0" cy="900" r="120" stroke-opacity="0.140" stroke-width="1.2"/>
+    <circle cx="0" cy="900" r="180" stroke-opacity="0.128" stroke-width="1.2" stroke-dasharray="2 10"/>
+    <circle cx="0" cy="900" r="240" stroke-opacity="0.116" stroke-width="1.2"/>
+    <circle cx="0" cy="900" r="300" stroke-opacity="0.104" stroke-width="1.2" stroke-dasharray="2 10"/>
+    <circle cx="0" cy="900" r="360" stroke-opacity="0.092" stroke-width="1.2"/>
+    <circle cx="0" cy="900" r="420" stroke-opacity="0.080" stroke-width="1.2" stroke-dasharray="2 10"/>
+    <circle cx="0" cy="900" r="480" stroke-opacity="0.068" stroke-width="1.2"/>
+  </g>
+</svg>
