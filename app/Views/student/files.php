@@ -51,6 +51,7 @@
                     <span class="file-type"><span class="visually-hidden">Type: </span><?= esc($f['typeName']) ?></span>
                     <span class="file-size"><span class="visually-hidden">Size: </span><?= esc($f['size']) ?></span>
                     <div class="file-actions">
+                        <?= partial('student/_reactions', ['f' => $f, 'isLoggedIn' => $isLoggedIn, 'loginUrl' => $loginUrl]) ?>
                         <?php if ($f['preview'] === 'link'): ?>
                             <a href="<?= esc($f['viewUrl'], 'attr') ?>" target="_blank" rel="noopener" class="lib-btn lib-btn-outline lib-btn-sm">
                                 Open<span class="visually-hidden"> <?= esc($f['title']) ?> (new tab)</span>

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NEXUS Centralized Digital repository</title>
+    <?= view('partials/favicon') ?>
 
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
@@ -290,13 +291,12 @@
         </div>
     </section>
 
-    <!-- Quality check: 4 approval stages before a file goes live -->
+    <!-- Quality check: 3 approval stages before a file goes live -->
     <?php
         $stages = [
             ['1', 'Stage 1', 'Committee',      'Checks if it is original, handwritten and accurate.'],
-            ['2', 'Stage 2', 'Secretary',      'First official approval.'],
-            ['3', 'Stage 3', 'Vice President', 'Second official approval.'],
-            ['4', 'Stage 4', 'President',      'Final approval.'],
+            ['2', 'Stage 2', 'Secretary or VP',      'Official approval by either officer.'],
+            ['3', 'Stage 3', 'President or Advisor', 'Final approval.'],
         ];
     ?>
     <section id="quality-check" class="qc-section" data-bg-speed="0.45">
@@ -340,7 +340,7 @@
                 <!-- Right: heading -->
                 <div class="col-lg-6" data-speed="0.15" data-anim="right" style="--delay: 0.15s">
                     <p class="section-eyebrow">Quality check</p>
-                    <h2 class="qc-title">Checked <span class="qc-four">4</span> times<br>before you see it</h2>
+                    <h2 class="qc-title">Checked <span class="qc-four">3</span> times<br>before you see it</h2>
                     <p class="qc-lead">Only original, handwritten work from CICS students. No materials copied from professors or textbooks.</p>
                 </div>
             </div>
@@ -357,7 +357,7 @@
                             <span class="qc-desc"><?= esc($desc) ?></span>
                         </li>
                     <?php endforeach; ?>
-                    <li class="qc-step qc-step-live" style="--i: 4">
+                    <li class="qc-step qc-step-live" style="--i: 3">
                         <span class="qc-node">
                             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
                         </span>
@@ -379,7 +379,7 @@
                 'alt'   => 'CICS Student Council logo',
                 'role'  => 'Student Council',
                 'key'   => 'council',
-                'desc'  => 'Secretary, Vice President and President. Approve materials and monitor the system.',
+                'desc'  => 'Secretary, Vice President, President and Advisor. Approve materials and monitor the system.',
             ],
             [
                 'theme' => 'id-teal-light',
@@ -512,6 +512,9 @@
 
     <!-- Icon chaff burst when a hero card is clicked -->
     <script src="<?= base_url('assets/js/chaff.js') ?>"></script>
+
+    <!-- Hero CICS / Student Council logos: click = spin + confetti (with mini logos) -->
+    <script src="<?= base_url('assets/js/logo-burst.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/logo-burst.js') ?>"></script>
 
     <!-- Circle wipe into the Login / Register pages -->
     <script src="<?= base_url('assets/js/page-transition.js') ?>"></script>

@@ -16,7 +16,6 @@
             <span>Loading preview…</span>
         </div>
         <iframe data-preview-frame title="File preview" hidden></iframe>
-        <img data-preview-image alt="" hidden>
         <div class="lib-modal-none" data-preview-none hidden>
             <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
             <p>This file type can't be previewed here.</p>

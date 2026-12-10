@@ -1,0 +1,469 @@
+/* =========================================================
+   NEXUS · SC side: motion & effects
+   Loaded after council.css / committee.css. Content area only: the sidebar never animates,
+   so its links always take the first click (no page-to-page view transition either).
+   JS parts (count-up, ripple, spotlight, parallax, replays) live in council-fx.js.
+   ========================================================= */
+
+@keyframes fx-fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes fx-up {
+    from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes fx-left {
+    from { opacity: 0; transform: translateX(-10px); }
+}
+
+@keyframes fx-pop {
+    0%   { opacity: 0; transform: scale(0.9); }
+    60%  { opacity: 1; transform: scale(1.04); }
+    100% { transform: none; }
+}
+
+/* ---------------------------------------------------------
+   Entrance: quick and light, so the page is usable (hover / click) right away.
+   "backwards" fill: once an animation ends the element goes back to its own styles,
+   so :hover lifts and colours are never held back by a finished animation.
+   Everything is in place within about 0.3s.
+   --------------------------------------------------------- */
+.sc-banner,
+.stat-row > *,
+.panel,
+.sc-filters,
+.tab-row,
+.section-label,
+.page-head,
+.note-banner,
+.file-grid > *,
+.section-cards > *,
+.empty-panel {
+    animation: fx-up 0.22s var(--ease) backwards;
+}
+
+.stat-row > :nth-child(2) { animation-delay: 0.02s; }
+.stat-row > :nth-child(3) { animation-delay: 0.04s; }
+.stat-row > :nth-child(4) { animation-delay: 0.06s; }
+
+.panel { animation-delay: 0.04s; }
+
+/* --i is set by council-fx.js (capped, so long lists don't keep animating) */
+.file-grid > *,
+.section-cards > * {
+    animation-delay: calc(0.04s + var(--i, 0) * 0.015s);
+}
+
+.sc-table tbody tr {
+    animation: fx-left 0.22s var(--ease) backwards;
+    animation-delay: calc(0.04s + var(--i, 0) * 0.01s);
+}
+
+.activity-list li,
+.line-list li,
+.reason-list li,
+.remark-list li,
+.task-list li {
+    animation: fx-left 0.22s var(--ease) backwards;
+    animation-delay: calc(0.06s + var(--i, 0) * 0.015s);
+}
+
+/* ---------------------------------------------------------
+   Banner: drifting dots, travelling light, shining role, parallax
+   --------------------------------------------------------- */
+.sc-banner::before {
+    inset: -18px;
+    animation: banner-drift 14s linear infinite;
+}
+
+@keyframes banner-drift {
+    to { transform: translate(18px, 18px); }
+}
+
+.sc-banner::after {
+    background: linear-gradient(90deg, transparent, var(--sky) 30%, #ffffff 50%, var(--sky) 70%, transparent);
+    background-size: 200% 100%;
+    animation: banner-line 5s ease-in-out infinite;
+}
+
+@keyframes banner-line {
+    0%, 100% { background-position: 100% 0; }
+    50%      { background-position: 0 0; }
+}
+
+.sc-banner-text > * {
+    animation: fx-left 0.25s var(--ease) backwards;
+}
+
+.sc-banner-text > :nth-child(2) { animation-delay: 0.08s; }
+.sc-banner-text > :nth-child(3) { animation-delay: 0.16s; }
+
+.sc-banner-mark {
+    transform: translate(var(--px, 0px), var(--py, 0px));
+    transition: transform 0.6s var(--ease);
+}
+
+.sc-banner-role {
+    background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.35) 50%, transparent 60%) no-repeat;
+    background-size: 250% 100%;
+    background-position: 150% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: role-shine 7s ease-in-out 1s infinite;
+}
+
+@keyframes role-shine {
+    0%, 70% { background-position: 150% 0; }
+    100%    { background-position: -100% 0; }
+}
+
+/* ---------------------------------------------------------
+   Cursor spotlight on cards (--mx / --my from council-fx.js)
+   --------------------------------------------------------- */
+.file-card,
+.section-card {
+    position: relative;
+}
+
+.stat-card::before,
+.file-card::before,
+.section-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(76, 199, 242, 0.14), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.stat-card:hover::before,
+.file-card:hover::before,
+.section-card:hover::before {
+    opacity: 1;
+}
+
+.stat-card > *,
+.file-card > *,
+.section-card > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------------------------------------------------------
+   Stat cards
+   --------------------------------------------------------- */
+.stat-card {
+    transition: transform 0.25s var(--ease), box-shadow 0.25s ease;
+}
+
+.stat-card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-3px);
+}
+
+.stat-card::after {
+    transition: transform 0.5s var(--ease);
+}
+
+.stat-card:hover::after {
+    transform: scale(1.6);
+}
+
+.stat-icon {
+    transition: transform 0.35s var(--ease), background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.stat-card:hover .stat-icon {
+    background: linear-gradient(135deg, var(--navy-2), var(--blue));
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(29, 134, 194, 0.35);
+    transform: rotate(-8deg) scale(1.1);
+}
+
+/* My sections stat links already lift the wrapper */
+.stat-link .stat-card:hover {
+    transform: none;
+}
+
+/* ---------------------------------------------------------
+   Buttons: hover shine + click ripple
+   --------------------------------------------------------- */
+.sc-btn,
+.sc-tab {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.sc-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -60%;
+    z-index: -1;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    transform: skewX(-20deg);
+    pointer-events: none;
+}
+
+.sc-btn:hover::after {
+    left: 130%;
+    transition: left 0.6s ease;
+}
+
+.sc-btn-outline::after,
+.sc-btn-danger-outline::after {
+    background: linear-gradient(100deg, transparent, rgba(76, 199, 242, 0.22), transparent);
+}
+
+.fx-ripple {
+    position: absolute;
+    z-index: -1;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.25;
+    pointer-events: none;
+    animation: fx-ripple 0.6s ease-out forwards;
+}
+
+@keyframes fx-ripple {
+    to { opacity: 0; transform: scale(var(--rs, 30)); }
+}
+
+/* ---------------------------------------------------------
+   Tabs (Submissions)
+   --------------------------------------------------------- */
+.sc-tab .tab-count {
+    transition: transform 0.25s var(--ease);
+}
+
+.sc-tab:hover .tab-count {
+    transform: scale(1.12);
+}
+
+.sc-tab.active .tab-count {
+    animation: fx-pop 0.35s var(--ease);
+}
+
+/* Rows shown again after a tab switch */
+.sc-table tbody tr.fx-again {
+    animation: fx-left 0.2s var(--ease) backwards;
+    animation-delay: calc(var(--i, 0) * 0.03s);
+}
+
+/* ---------------------------------------------------------
+   Detail / review panel: replays each time a row is picked
+   --------------------------------------------------------- */
+.detail-body.fx-swap {
+    animation: fx-up 0.2s var(--ease) backwards;
+}
+
+.detail-body.fx-swap > .pill:first-child,
+.detail-body.fx-swap .review-dates .pill {
+    animation: fx-pop 0.25s var(--ease) backwards;
+}
+
+.detail-body.fx-swap .timeline li,
+.detail-body.fx-swap .fact-box > div,
+.detail-body.fx-swap .detail-facts > div {
+    animation: fx-left 0.22s var(--ease) backwards;
+    animation-delay: calc(0.03s + var(--i, 0) * 0.02s);
+}
+
+.timeline .current::before {
+    animation: step-pulse 2s ease-in-out infinite;
+}
+
+@keyframes step-pulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(29, 134, 194, 0.2),  inset 0 0 0 2px #ffffff, inset 0 0 0 6px var(--blue); }
+    50%      { box-shadow: 0 0 0 7px rgba(29, 134, 194, 0.05), inset 0 0 0 2px #ffffff, inset 0 0 0 6px var(--blue); }
+}
+
+/* Review checklist: tick pops */
+.checklist input:checked {
+    animation: fx-pop 0.3s var(--ease);
+}
+
+/* ---------------------------------------------------------
+   Charts
+   --------------------------------------------------------- */
+.vbar {
+    animation-duration: 0.9s;
+    animation-delay: calc(0.4s + var(--i, 0) * 0.05s);
+}
+
+.vbar span {
+    transition: transform 0.2s var(--ease), color 0.2s ease;
+}
+
+.vbar:hover span {
+    color: var(--blue);
+    transform: translate(-50%, -3px) scale(1.15);
+}
+
+.month-col,
+.year-col {
+    border-radius: 6px;
+    transition: background-color 0.2s ease;
+}
+
+.month-col:hover,
+.year-col:hover {
+    background: rgba(76, 199, 242, 0.08);
+}
+
+.month-col:hover .month-label,
+.year-col:hover .month-label {
+    color: var(--navy);
+    font-weight: 600;
+}
+
+.hbar-fill {
+    position: relative;
+    overflow: hidden;
+    animation-duration: 1s;
+    animation-delay: 0.45s;
+}
+
+/* Light sweep along the horizontal bars */
+.hbar-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    transform: translateX(-100%);
+    animation: bar-sheen 4s ease-in-out 1.6s infinite;
+}
+
+@keyframes bar-sheen {
+    0%, 65% { transform: translateX(-100%); }
+    100%    { transform: translateX(100%); }
+}
+
+.hbar-list li,
+.age-list li,
+.pipe-list li {
+    margin: 0 -6px;
+    padding-right: 6px;
+    padding-left: 6px;
+    border-radius: 6px;
+    transition: background-color 0.2s ease;
+}
+
+.hbar-list li:hover,
+.age-list li:hover,
+.pipe-list li:hover {
+    background: var(--tint-2);
+}
+
+.hbar-list li:hover .hbar-fill,
+.age-list li:hover .hbar-fill,
+.pipe-list li:hover .hbar-fill {
+    filter: brightness(1.15) saturate(1.1);
+}
+
+.split-bar span {
+    transform-origin: left;
+    animation: fill-grow 1s var(--ease) both 0.5s;
+}
+
+.split-bar .split-bad {
+    transform-origin: right;
+}
+
+/* ---------------------------------------------------------
+   Small touches
+   --------------------------------------------------------- */
+/* Overdue: soft pulsing dot */
+.text-late::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: middle;
+    animation: late-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes late-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(194, 106, 0, 0.45); }
+    50%      { box-shadow: 0 0 0 5px rgba(194, 106, 0, 0); }
+}
+
+.activity-list li::before {
+    transition: transform 0.2s var(--ease);
+}
+
+.activity-list li:hover::before {
+    transform: scale(1.5);
+}
+
+.file-card:hover .file-type {
+    animation: fx-pop 0.4s var(--ease);
+}
+
+.pill {
+    transition: transform 0.2s var(--ease);
+}
+
+tr:hover .pill,
+li:hover > .pill {
+    transform: scale(1.05);
+}
+
+.empty-state i,
+.empty-panel i,
+.detail-empty i {
+    animation: fx-float 3.2s ease-in-out infinite;
+}
+
+@keyframes fx-float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+}
+
+/* Dialog backdrop fades in with the dialog */
+dialog.sc-modal[open]::backdrop {
+    animation: fx-fade-in 0.25s ease;
+}
+
+/* ---------------------------------------------------------
+   Phone / tablet: the scrim fades in when the sidebar opens
+   (the menu links themselves don't animate, so a quick tap always lands)
+   --------------------------------------------------------- */
+@media (max-width: 900px) {
+    .sc-scrim:not([hidden]) {
+        animation: fx-fade-in 0.25s ease;
+    }
+}
+
+/* ---------------------------------------------------------
+   Reduced motion: everything off
+   --------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .sc-main *,
+    .sc-main *::before,
+    .sc-main *::after,
+    .sc-sidebar *,
+    dialog.sc-modal::backdrop {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .stat-card:hover,
+    .stat-card:hover .stat-icon,
+    .sc-banner-mark {
+        transform: none !important;
+    }
+}

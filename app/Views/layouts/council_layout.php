@@ -23,7 +23,14 @@ $nav = $isCommittee
         'repository'  => ['Repository',  'fa-box-archive'],
     ];
 
+// User management: Advisor only (UserModel::USER_MANAGER)
+if (! empty($canManageUsers)) {
+    $nav['users'] = ['User Management', 'fa-users-gear'];
+}
+
 $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
+$userName  = trim((string) ($firstName ?? '')) ?: 'Council member';
+$initial   = strtoupper(mb_substr($userName, 0, 1));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -31,6 +38,7 @@ $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($pageTitle) ?> | NEXUS Student Council</title>
+    <?= view('partials/favicon') ?>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,12 +46,14 @@ $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="<?= base_url('assets/css/flash.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/council.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/council.css') . '?v=' . filemtime(FCPATH . 'assets/css/council.css') ?>">
     <?php if ($needsModalCss): ?>
-        <link rel="stylesheet" href="<?= base_url('assets/css/committee.css') ?>">
+        <link rel="stylesheet" href="<?= base_url('assets/css/committee.css') . '?v=' . filemtime(FCPATH . 'assets/css/committee.css') ?>">
     <?php endif; ?>
+    <link rel="stylesheet" href="<?= base_url('assets/css/council-fx.css') . '?v=' . filemtime(FCPATH . 'assets/css/council-fx.css') ?>">
 </head>
 <body class="sc">
+    <a href="#scContent" class="sc-skip">Skip to content</a>
     <?= view('partials/flash') ?>
 
     <!-- Phone / tablet top bar -->
@@ -53,6 +63,13 @@ $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
         </button>
         <img src="<?= base_url('assets/images/CICS-SC-logo.png') ?>" alt="" class="sc-topbar-logo">
         <span class="sc-topbar-title"><?= esc($pageTitle) ?></span>
+        <span class="sc-topbar-role"><?= esc($isCommittee ? 'Committee' : $roleName) ?></span>
+        <form action="<?= base_url('logout') ?>" method="post" class="sc-topbar-logout">
+            <?= csrf_field() ?>
+            <button type="submit" aria-label="Log out" title="Log out">
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+            </button>
+        </form>
     </header>
     <div class="sc-scrim" hidden></div>
 
@@ -73,25 +90,35 @@ $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
             <?php endforeach; ?>
         </nav>
 
-        <?php if ($isCommittee): ?>
-            <div class="sc-workspace">
-                <p class="sc-workspace-title">Committee workspace</p>
-                <?php if (! empty($workspaceTerm)): ?>
-                    <p class="sc-workspace-term"><?= esc($workspaceTerm) ?></p>
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
+        <!-- Pinned to the bottom of the sidebar for every role: workspace label, who is signed in, Log out -->
+        <div class="sc-sidebar-foot">
+            <?php if ($isCommittee): ?>
+                <div class="sc-workspace">
+                    <p class="sc-workspace-title">Committee workspace</p>
+                    <?php if (! empty($workspaceTerm)): ?>
+                        <p class="sc-workspace-term"><?= esc($workspaceTerm) ?></p>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
 
-        <form action="<?= base_url('logout') ?>" method="post" class="sc-logout">
-            <?= csrf_field() ?>
-            <button type="submit" class="sc-nav-item">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-                <span>Log out</span>
-            </button>
-        </form>
+            <form action="<?= base_url('logout') ?>" method="post" class="sc-logout">
+                <?= csrf_field() ?>
+                <div class="sc-user">
+                    <span class="sc-user-avatar" aria-hidden="true"><?= esc($initial) ?></span>
+                    <span class="sc-user-text">
+                        <strong><?= esc($userName) ?></strong>
+                        <span><?= esc($roleName) ?></span>
+                    </span>
+                </div>
+                <button type="submit" class="sc-logout-btn">
+                    <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                    <span>Log out</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
-    <main class="sc-main">
+    <main class="sc-main" id="scContent" tabindex="-1">
         <!-- Role banner -->
         <header class="sc-banner">
             <div class="sc-banner-text">
@@ -111,10 +138,11 @@ $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
     <!-- Pop-up dialogs (kept outside <main> so the page behind can be dimmed) -->
     <?= $this->renderSection('modals') ?>
 
-    <script src="<?= base_url('assets/js/council.js') ?>"></script>
+    <script src="<?= base_url('assets/js/council.js') . '?v=' . filemtime(FCPATH . 'assets/js/council.js') ?>"></script>
     <?php if ($isCommittee): ?>
-        <script src="<?= base_url('assets/js/committee.js') ?>"></script>
+        <script src="<?= base_url('assets/js/committee.js') . '?v=' . filemtime(FCPATH . 'assets/js/committee.js') ?>"></script>
     <?php endif; ?>
     <?= $this->renderSection('scripts') ?>
+    <script src="<?= base_url('assets/js/council-fx.js') . '?v=' . filemtime(FCPATH . 'assets/js/council-fx.js') ?>"></script>
 </body>
 </html>

@@ -13,19 +13,30 @@ $routes->post('auth/register', 'Auth::attemptRegister');
 $routes->post('logout', 'Auth::logout');
 
 // Student side
-// Student library: public, no login needed
+// Student library: browsing is public, no login needed
 $routes->group('student', static function (RouteCollection $routes) {
     $routes->get('/', 'Student::index');
     $routes->get('search', 'Student::search');
-    $routes->post('share', 'Student::share'); // "Share your notes": name + school email, no sign-in
-    $routes->get('folder/(:num)', 'Student::category/$1');
+    $routes->get('folder/(:num)', 'Student::category/$1');           // folders: All files, then 1st–4th year
+    $routes->get('folder/(:num)/files', 'Student::allFiles/$1');     // "All files" folder (before the year route)
     $routes->get('folder/(:num)/(:segment)', 'Student::yearLevel/$1/$2');
     $routes->get('folder/(:num)/(:segment)/(:segment)', 'Student::subject/$1/$2/$3');
     $routes->get('files/(:num)/view', 'Student::view/$1');
+    $routes->get('files/(:num)/preview', 'Student::preview/$1'); // viewer page: PDF, images, Word, PowerPoint, Excel, text
+    $routes->get('files/(:num)/pdf', 'Student::pdf/$1');         // Office file converted to PDF (LibreOffice)
     $routes->get('files/(:num)/download', 'Student::download/$1');
+    $routes->post('files/(:num)/like', 'Student::like/$1'); // guests may like too (kept per browser)
 });
 
-// Student Council (SC) side: Admin, Repository Manager, President, VP, Secretary, Technical Committee
+// Student library: needs an account (guests are sent to sign in, then brought back)
+$routes->group('student', ['filter' => 'auth'], static function (RouteCollection $routes) {
+    $routes->post('share', 'Student::share');            // "Share your notes": sender becomes a Contributor
+    $routes->get('submissions', 'Student::submissions'); // My submissions: where each shared file is in the approval flow
+    $routes->get('saved', 'Student::saved');             // Bookmarked materials
+    $routes->post('files/(:num)/save', 'Student::bookmark/$1'); // saving needs an account
+});
+
+// Student Council (SC) side: Admin, Advisor, President, VP, Secretary, Technical Committee
 $routes->group('', ['filter' => 'auth:council'], static function (RouteCollection $routes) {
     $routes->get('loading', 'Dashboard::loading');
     $routes->get('dashboard', 'Dashboard::index');
@@ -34,7 +45,18 @@ $routes->group('', ['filter' => 'auth:council'], static function (RouteCollectio
     $routes->post('approval/(:num)/approve', 'Approvals::approve/$1');
     $routes->post('approval/(:num)/return', 'Approvals::returnFile/$1');
     $routes->get('council/files/(:num)', 'Approvals::file/$1'); // any material, published or not
+    $routes->get('council/files/(:num)/preview', 'Approvals::preview/$1'); // viewer page (no download)
+    $routes->get('council/files/(:num)/pdf', 'Approvals::pdf/$1');         // Office file converted to PDF
     $routes->get('repository', 'Materials::index');
+});
+
+// User management: Advisor only (UserModel::USER_MANAGER)
+$routes->group('', ['filter' => 'auth:users'], static function (RouteCollection $routes) {
+    $routes->get('users', 'Users::index');
+    $routes->post('users/create', 'Users::create');
+    $routes->post('users/(:num)/roles', 'Users::updateRoles/$1');
+    $routes->post('users/(:num)/status', 'Users::updateStatus/$1'); // block / deactivate / reactivate
+    $routes->post('users/(:num)/delete', 'Users::delete/$1');       // only accounts with nothing on record
 });
 
 // Technical Committee workspace (its Dashboard is /dashboard above, shown by role)
@@ -45,7 +67,10 @@ $routes->group('', ['filter' => 'auth:committee'], static function (RouteCollect
 
     $routes->get('my-sections', 'Committee::sections');
     $routes->post('my-sections/upload', 'Committee::upload');
-    $routes->post('my-sections/subjects', 'Committee::addSubject'); // sections + year levels are fixed (Config\Nexus)
+    $routes->post('my-sections/subjects', 'Committee::addSubject'); // year levels are fixed (Config\Nexus)
+    $routes->post('my-sections/repositories', 'Committee::addRepository');
+    $routes->post('my-sections/repositories/(:num)/update', 'Committee::updateRepository/$1');
+    $routes->post('my-sections/repositories/(:num)/delete', 'Committee::deleteRepository/$1'); // only when it has no files
     $routes->post('my-sections/(:num)/update', 'Committee::update/$1');
     $routes->post('my-sections/(:num)/delete', 'Committee::delete/$1');
 

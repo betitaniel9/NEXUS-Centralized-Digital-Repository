@@ -27,7 +27,7 @@ $ratio = fn ($a, $b) => $a === null || $b === null ? '—' : number_format($a) .
     <?= partial('partials/stat_card', [
         'label' => 'Accepted this week', 'icon' => 'fa-circle-check',
         'value' => stat_value($stats['acceptedWeek']),
-        'note'  => 'Sent to Secretary',
+        'note'  => 'Sent to Secretary / VP',
     ]) ?>
     <?= partial('partials/stat_card', [
         'label' => 'Returned this week', 'icon' => 'fa-rotate-left',

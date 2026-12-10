@@ -44,6 +44,17 @@ final class CommitteeTest extends NexusTestCase
         $result->assertDontSee('Already Published');
     }
 
+    public function testReviewPreviewGetsTheSubmittersSrCodeForTheWatermark(): void
+    {
+        $student = $this->createUser('Student', ['email' => '24-72000@g.batstate-u.edu.ph']);
+        $this->createMaterial(['title' => 'Marked Notes'], 'Pending Review', $student['user_id']);
+
+        $body = $this->get('review')->getBody();
+
+        // JSON in the page (quotes are written as ")
+        $this->assertStringContainsString('"watermark":"24-72000"', $body);
+    }
+
     public function testReviewQueueFilters(): void
     {
         $this->createMaterial(['title' => 'In Templates', 'category_id' => $this->categoryId('Templates')], 'Pending Review');
@@ -222,7 +233,9 @@ final class CommitteeTest extends NexusTestCase
 
     public static function blockedFiles(): array
     {
-        return [['virus.exe'], ['page.html'], ['shell.php'], ['script.js'], ['image.svg'], ['archive.zip']];
+        return [['virus.exe'], ['page.html'], ['shell.php'], ['script.js'], ['image.svg'], ['archive.zip'],
+            // only documents and pictures for now
+            ['deck.pptx'], ['deck.ppt'], ['sheet.xlsx'], ['data.csv'], ['notes.txt']];
     }
 
     /** @dataProvider blockedFiles */
@@ -238,7 +251,7 @@ final class CommitteeTest extends NexusTestCase
     public function testMySectionsListsMaterialsWithTheirStatus(): void
     {
         $this->createMaterial(['title' => 'Live One'], 'Published');
-        $this->createMaterial(['title' => 'Going Up'], 'Pending Vice President');
+        $this->createMaterial(['title' => 'Going Up'], 'Pending President');
         $this->createMaterial(['title' => 'Sent Back'], 'Revision Required');
 
         $result = $this->get('my-sections');
@@ -253,6 +266,91 @@ final class CommitteeTest extends NexusTestCase
         $returned = $this->get('my-sections?status=returned');
         $returned->assertSee('Sent Back');
         $returned->assertDontSee('Live One');
+    }
+
+    public function testMySectionsFiltersByRepositoryAndYearLevel(): void
+    {
+        $this->createMaterial(['title' => 'Reviewer Year One', 'year_level_id' => $this->yearId('1st year')]);
+        $this->createMaterial(['title' => 'Reviewer Year Two', 'year_level_id' => $this->yearId('2nd year')]);
+        $this->createMaterial(['title' => 'Template File', 'category_id' => $this->categoryId('Templates')]);
+
+        $repo = $this->get('my-sections?repository=' . $this->categoryId());
+        $repo->assertSee('Reviewer Year One');
+        $repo->assertSee('Reviewer Year Two');
+        $repo->assertDontSee('Template File');
+        $repo->assertSee('All files');
+
+        $year = $this->get('my-sections?repository=' . $this->categoryId() . '&year_level=' . $this->yearId('1st year'));
+        $year->assertSee('Reviewer Year One');
+        $year->assertDontSee('Reviewer Year Two');
+    }
+
+    // ---------------------------------------------------------------- repositories
+
+    public function testAddRepository(): void
+    {
+        $result = $this->post('my-sections/repositories', ['name' => '  Capstone Projects ', 'description' => 'Past capstones']);
+
+        $this->assertRedirectsTo($result, 'my-sections');
+        $this->assertFlash('success', 'Capstone Projects');
+        $this->assertSame(1, $this->countRows('categories', ['category_name' => 'Capstone Projects', 'description' => 'Past capstones']));
+    }
+
+    public function testDuplicateRepositoryNameIsRejected(): void
+    {
+        $before = $this->countRows('categories');
+        $this->post('my-sections/repositories', ['name' => 'Templates']);
+
+        $this->assertFlash('error', 'already exists');
+        $this->assertSame($before, $this->countRows('categories'));
+    }
+
+    public function testRenameRepository(): void
+    {
+        $id     = $this->categoryId('Templates');
+        $result = $this->post("my-sections/repositories/{$id}/update", ['name' => 'Document Templates', 'description' => 'Forms']);
+
+        $this->assertRedirectsTo($result, 'my-sections');
+        $row = $this->db->table('categories')->where('category_id', $id)->get()->getRowArray();
+        $this->assertSame('Document Templates', $row['category_name']);
+        $this->assertSame('Forms', $row['description']);
+
+        // Keeping its own name is allowed; taking another repository's name is not
+        $this->post("my-sections/repositories/{$id}/update", ['name' => 'Document Templates', 'description' => '']);
+        $this->assertFlash('success');
+        $this->post("my-sections/repositories/{$id}/update", ['name' => 'Academic Reviewers']);
+        $this->assertFlash('error', 'Another repository');
+    }
+
+    public function testEmptyRepositoryCanBeDeleted(): void
+    {
+        $this->post('my-sections/repositories', ['name' => 'Short Lived']);
+        $id = $this->categoryId('Short Lived');
+
+        $result = $this->post("my-sections/repositories/{$id}/delete");
+
+        $this->assertRedirectsTo($result, 'my-sections');
+        $this->assertFlash('success', 'Short Lived');
+        $this->assertSame(0, $this->countRows('categories', ['category_id' => $id]));
+        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'repository_deleted']));
+    }
+
+    public function testRepositoryWithFilesCannotBeDeleted(): void
+    {
+        $id = $this->categoryId('Templates');
+        // Any file blocks it: one still in review, one archived
+        $this->createMaterial(['category_id' => $id], 'Pending Secretary');
+        $this->createMaterial(['category_id' => $id, 'archived_at' => '2025-01-01 00:00:00'], null);
+
+        $this->post("my-sections/repositories/{$id}/delete");
+
+        $this->assertFlash('error', 'still has 2 files');
+        $this->assertSame(1, $this->countRows('categories', ['category_id' => $id]));
+
+        // The page shows the delete button locked, with the reason
+        $body = $this->get("my-sections?repository={$id}")->getBody();
+        $this->assertStringContainsString('Move or delete them to delete this repository', $body);
+        $this->assertStringNotContainsString('data-modal-open="deleteRepoModal"', $body);
     }
 
     // ---------------------------------------------------------------- subjects
@@ -294,27 +392,236 @@ final class CommitteeTest extends NexusTestCase
         $this->assertSame(0, $this->countRows('subjects'));
     }
 
-    // ---------------------------------------------------------------- not built yet
+    // ---------------------------------------------------------------- edit / replace file
 
-    public static function notConnectedActions(): array
+    public function testEditSavesMaterialDetails(): void
     {
-        return [
-            ['my-sections/1/update'], ['my-sections/1/delete'], ['semester-review/link/1'],
-            ['semester-review/remove/1'], ['semester-review/section/1/reviewed'],
-        ];
+        $m = $this->createMaterial(['title' => 'Old name'], 'Pending Secretary');
+
+        $result = $this->post("my-sections/{$m['material_id']}/update", [
+            'title'      => 'New name',
+            'section_id' => $this->categoryId('Templates'),
+        ]);
+
+        $this->assertRedirectsTo($result, 'my-sections');
+        $row = $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRowArray();
+        $this->assertSame('New name', $row['title']);
+        $this->assertSame($this->categoryId('Templates'), (int) $row['category_id']);
+        $this->assertSame('https://drive.google.com/file/d/abc/view', $row['file_path'], 'file stays when no replacement is chosen');
     }
 
-    /**
-     * These actions are TODO(db) in Committee.php. When one gets built, replace its test here.
-     *
-     * @dataProvider notConnectedActions
-     */
-    public function testActionsNotConnectedYetSayTheyAreNotConnected(string $path): void
+    public function testEditRejectsAReplacementOfTheWrongType(): void
     {
-        $this->createMaterial();
-        $this->post($path, ['title' => 'x', 'link' => 'https://x.com']);
+        $m = $this->createMaterial(['title' => 'Keep me'], 'Pending Secretary');
+        $this->fakeUpload('replacement', 'virus.exe');
 
-        $this->assertFlash('error', 'not connected to the database yet');
+        $this->post("my-sections/{$m['material_id']}/update", [
+            'title'      => 'Changed',
+            'section_id' => $this->categoryId(),
+        ]);
+
+        $this->assertFlash('error', 'Only PDF');
+        $this->assertSame('Keep me', $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRow()->title);
+    }
+
+    public function testEditNeedsAName(): void
+    {
+        $m = $this->createMaterial(['title' => 'Keep me'], 'Pending Secretary');
+
+        $this->post("my-sections/{$m['material_id']}/update", ['title' => '', 'section_id' => $this->categoryId()]);
+
+        $this->assertFlash('error', 'Not saved');
+    }
+
+    public function testMissingFileIsFlaggedOnMySections(): void
+    {
+        $this->createMaterial(['title' => 'Lost PDF', 'file_path' => 'uploads/materials/lost.pdf'], 'Pending Secretary');
+        $this->createMaterial(['title' => 'Real PDF', 'file_path' => $this->storedFile('pdf')], 'Pending Secretary');
+
+        $body = $this->get('my-sections')->getBody();
+
+        $this->assertSame(1, substr_count($body, 'File missing on the server'));
+        $this->assertStringContainsString('data-modal-open="editModal"', $body);
+    }
+
+    public function testMissingFileIsFlaggedOnApproval(): void
+    {
+        $this->createMaterial(['title' => 'Lost PDF', 'file_path' => 'uploads/materials/lost.pdf'], 'Pending Secretary');
+        $this->loginAs('Secretary');
+
+        $this->assertStringContainsString('File missing on the server', $this->get('approval')->getBody());
+    }
+
+    // ---------------------------------------------------------------- delete (My sections)
+
+    public function testDeleteRemovesTheMaterialAndItsHistory(): void
+    {
+        $m = $this->createMaterial(['title' => 'Delete Me', 'file_path' => $this->storedFile('pdf')], 'Pending Secretary');
+        $this->db->table('approvals')->insert([
+            'submission_id' => $m['submission_id'], 'approver_id' => $this->member['user_id'], 'role_id' => (int) $this->db->table('roles')->where('role_name', 'Technical Committee')->get()->getRow()->role_id,
+            'approval_stage' => 'Technical Committee', 'decision' => 'Approved',
+        ]);
+        $this->db->table('material_likes')->insert(['user_id' => $this->member['user_id'], 'material_id' => $m['material_id']]);
+        $path = WRITEPATH . $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRow()->file_path;
+
+        $this->post("my-sections/{$m['material_id']}/delete");
+
+        $this->assertFlash('success', '"Delete Me" was deleted');
+        $this->assertSame(0, $this->countRows('materials', ['material_id' => $m['material_id']]));
+        $this->assertSame(0, $this->countRows('submissions'));
+        $this->assertSame(0, $this->countRows('approvals'));
+        $this->assertSame(0, $this->countRows('material_likes'));
+        $this->assertFileDoesNotExist($path);
+        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'material_deleted']));
+    }
+
+    public function testDeletingAMissingMaterialSaysSo(): void
+    {
+        $this->post('my-sections/99999/delete');
+        $this->assertFlash('error', 'no longer exists');
+    }
+
+    // ---------------------------------------------------------------- semester review
+
+    /** A material whose stored file is gone (= a broken link in the semester review). */
+    private function brokenMaterial(string $title = 'Broken Notes'): array
+    {
+        return $this->createMaterial(['title' => $title, 'file_path' => 'uploads/materials/gone_' . uniqid() . '.pdf']);
+    }
+
+    private function oldMaterial(string $title = 'Old Notes'): array
+    {
+        return $this->createMaterial(['title' => $title, 'created_at' => date('Y-m-d H:i:s', strtotime('-2 years'))]);
+    }
+
+    public function testSemesterPageListsRealTasks(): void
+    {
+        config('Nexus')->verifyLinks = false;
+        $this->brokenMaterial('Broken Notes');
+        $this->oldMaterial('Ancient Notes');
+
+        $page = $this->get('semester-review?section=' . $this->categoryId());
+        $page->assertOK();
+        $page->assertSee(\App\Libraries\SemesterReview::term()['label']);
+        $page->assertSee('Broken Notes');
+        $page->assertSee('File missing on the server');
+        $page->assertSee('Ancient Notes');
+    }
+
+    public function testFixLinkSavesAWorkingLinkAndCompletesTheTask(): void
+    {
+        config('Nexus')->verifyLinks = false;
+        $m = $this->brokenMaterial('Broken Notes');
+
+        $this->post("semester-review/link/{$m['material_id']}", ['link' => 'https://drive.google.com/file/d/new/view']);
+
+        $this->assertFlash('success', 'now has a working download link');
+        $row = $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRowArray();
+        $this->assertSame('https://drive.google.com/file/d/new/view', $row['file_path']);
+        $this->assertSame('link', $row['file_type']);
+        $this->assertSame(1, $this->countRows('semester_tasks', ['task' => 'link', 'material_id' => $m['material_id']]));
+
+        // Still listed for this semester, as done
+        $this->assertStringContainsString('New download link saved', $this->actAs($this->member)->get('semester-review')->getBody());
+    }
+
+    public static function badLinks(): array
+    {
+        return ['empty' => [''], 'not a url' => ['drive link'], 'ftp' => ['ftp://files.example.com/a.pdf']];
+    }
+
+    /** @dataProvider badLinks */
+    public function testFixLinkNeedsAWebAddress(string $link): void
+    {
+        config('Nexus')->verifyLinks = false;
+        $m = $this->brokenMaterial();
+
+        $this->post("semester-review/link/{$m['material_id']}", ['link' => $link]);
+
+        $this->assertFlash('error', 'Link not saved');
+        $this->assertSame(0, $this->countRows('semester_tasks'));
+    }
+
+    public function testFixLinkOnlyForMissingFiles(): void
+    {
+        $m = $this->createMaterial(); // a working Google Drive link
+
+        $this->post("semester-review/link/{$m['material_id']}", ['link' => 'https://example.com/a.pdf']);
+
+        $this->assertFlash('error', 'already opens');
+    }
+
+    public function testRemovingAnOldMaterialArchivesItForStudents(): void
+    {
+        $m = $this->oldMaterial('Ancient Notes');
+
+        $this->post("semester-review/remove/{$m['material_id']}");
+
+        $this->assertFlash('success', 'removed from the student repository');
+        $this->assertNotNull($this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRow()->archived_at);
+        $this->assertNull((new \App\Models\MaterialModel())->findPublished($m['material_id']));
+        $this->assertSame(1, $this->countRows('semester_tasks', ['task' => 'old']));
+        $this->assertSame(1, $this->countRows('submissions'), 'history is kept');
+
+        $this->actAs($this->member)->post("semester-review/remove/{$m['material_id']}");
+        $this->assertFlash('error', 'already removed');
+    }
+
+    public function testRecentMaterialsAreNotRemoved(): void
+    {
+        $m = $this->createMaterial(['title' => 'Fresh Notes']);
+
+        $this->post("semester-review/remove/{$m['material_id']}");
+
+        $this->assertFlash('error', 'less than a year old');
+        $this->assertNull($this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRow()->archived_at);
+    }
+
+    public function testSectionCanOnlyBeMarkedReviewedWhenEveryTaskIsDone(): void
+    {
+        $section = $this->categoryId();
+        $old     = $this->oldMaterial();
+
+        // Old material left and nothing new this semester
+        $this->post("semester-review/section/{$section}/reviewed");
+        $this->assertFlash('error', 'still has 2 tasks to finish');
+        $this->assertSame(0, $this->countRows('semester_reviews'));
+
+        $this->actAs($this->member)->post("semester-review/remove/{$old['material_id']}");
+        $this->createMaterial(['title' => 'Current Notes']); // added this semester
+
+        $this->actAs($this->member)->post("semester-review/section/{$section}/reviewed");
+        $this->assertSame(1, $this->countRows('semester_reviews', ['category_id' => $section]));
+        $this->assertSame('section_reviewed', $_SESSION['result']['type']);
+        $this->assertSame(3, $_SESSION['result']['sectionTasks']);
+
+        $this->actAs($this->member)->post("semester-review/section/{$section}/reviewed");
+        $this->assertFlash('error', 'already marked as reviewed');
+    }
+
+    public function testPendingStudentSubmissionsBlockTheSectionReview(): void
+    {
+        $this->createMaterial(['title' => 'Current Notes']);
+        $this->studentSubmission('Waiting In Section');
+
+        $this->post('semester-review/section/' . $this->categoryId() . '/reviewed');
+
+        $this->assertFlash('error', 'still has 1 task to finish');
+    }
+
+    // ---------------------------------------------------------------- committee dashboard
+
+    public function testCommitteeDashboardShowsRealNumbers(): void
+    {
+        $this->studentSubmission('Waiting One');
+        $this->studentSubmission('Waiting Two');
+        $this->brokenMaterial();
+
+        $body = $this->get('dashboard')->getBody();
+
+        $this->assertMatchesRegularExpression('/To review<\/h2>.*?class="stat-value">\s*2\s/s', $body);
+        $this->assertStringContainsString('Academic Reviewers', $body);
+        $this->assertStringNotContainsString('No sections are assigned to you yet', $body);
     }
 
     // ---------------------------------------------------------------- council file viewer

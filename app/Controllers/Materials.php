@@ -2,29 +2,41 @@
 
 namespace App\Controllers;
 
-/** The "Repository" page of the SC side. */
+use App\Models\DashboardModel;
+use App\Models\MaterialModel;
+use App\Models\SubmissionModel;
+
+/** The "Repository" page of the SC side: every material and where it is. */
 class Materials extends CouncilController
 {
+    /** Status filter on Repository. */
+    public const STATUSES = [
+        'active'   => 'Published',
+        'review'   => 'In review',
+        'returned' => 'Returned',
+        'archived' => 'Archived',
+    ];
+
     public function index(): string
     {
-        // TODO(db): fill from materials + categories + year_levels + latest submission status.
-        return $this->render('materials/index', 'repository', 'Repository', 'Upload and organize materials in the Next Cloud hub', [
-            'stats' => [
-                'total'        => null, // count of materials
-                'repositories' => null, // count of categories that have materials
-                'published'    => null, // materials whose submission is 'Published'
-                'storage'      => null, // SUM(materials.file_size) in bytes
-                'old'          => null, // materials uploaded more than a year ago
-            ],
+        $filters = $this->currentFilters();
+        $filters['sort'] = $this->request->getGet('sort') ?: 'newest';
+        if (! isset(self::STATUSES[$filters['status']])) {
+            $filters['status'] = '';
+        }
 
-            // [['id' => int, 'fileName' => 'C++ Array guide.pdf', 'repository' => '...', 'yearLevel' => '1st Year',
-            //   'fileType' => 'PDF', 'status' => 'Published'], ...]
-            'materials' => [],
+        $stats   = new DashboardModel();
+        $options = (new MaterialModel())->options();
 
-            'filters'      => $this->currentFilters(),
-            'repositories' => [],
-            'yearLevels'   => [],
-            'fileTypes'    => [],
+        return $this->render('materials/index', 'repository', 'Repository', 'Every material in the repository and where it is', [
+            'stats'     => $stats->repositoryStats(),
+            'materials' => DashboardModel::repositoryRows((new SubmissionModel())->materialsWithStatus($filters)),
+
+            'filters'      => $filters,
+            'repositories' => $options['repositories'],
+            'yearLevels'   => $options['yearLevels'],
+            'fileTypes'    => $stats->fileTypes(),
+            'statuses'     => self::STATUSES,
         ]);
     }
 }

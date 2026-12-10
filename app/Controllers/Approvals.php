@@ -9,9 +9,9 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
 /**
- * Approval page: Secretary → Vice President → President.
- * Each officer sees the files waiting at their stage and approves or returns them.
- * The President's approval publishes the file to the student library. Admin may act at any stage.
+ * Approval page: (Secretary or Vice President) → (President or Advisor).
+ * Each officer sees the files waiting at their stage and approves or returns them; one approval per stage is enough.
+ * The President's or Advisor's approval publishes the file to the student library. Admin may act at any stage.
  */
 class Approvals extends CouncilController
 {
@@ -23,7 +23,7 @@ class Approvals extends CouncilController
         $filters = $this->currentFilters();
         $userId  = (int) session()->get('user_id');
 
-        $statuses = array_column($stages, 'status');
+        $statuses = array_keys($stages);
         $rows     = $model->waitingAt($statuses, $filters);
         $allRows  = $filters['q'] === '' && $filters['repository'] === '' && $filters['year_level'] === '' && $filters['file_type'] === ''
             ? $rows
@@ -69,8 +69,9 @@ class Approvals extends CouncilController
                     'waitingDays' => max(0, (int) $r['waiting_days']),
                     'fileType'    => $isLink ? 'LINK' : (strtoupper(MaterialFiles::extension($r)) ?: 'FILE'),
                     'fileSize'    => $isLink ? null : (int) $r['file_size'],
-                    'fileUrl'     => base_url('council/files/' . (int) $r['material_id']),
-                    'stage'       => $stage['stage'] ?? '',
+                    'fileUrl'     => base_url('council/files/' . (int) $r['material_id'] . '/preview'),
+                    'fileMissing' => MaterialFiles::isMissing($r),
+                    'stage'       => $stage['label'] ?? '',
                     'nextLabel'   => $stage['nextLabel'] ?? '',
                     'publishes'   => ($stage['next'] ?? '') === 'Published',
                     'approveUrl'  => base_url('approval/' . (int) $r['submission_id'] . '/approve'),
@@ -115,7 +116,39 @@ class Approvals extends CouncilController
         $material = (new MaterialModel())->find($materialId)
             ?? throw PageNotFoundException::forPageNotFound('That file does not exist.');
 
-        return MaterialFiles::respond($this->response, $material, true);
+        // ?download=1 saves it instead of showing it
+        return MaterialFiles::respond($this->response, $material, $this->request->getGet('download') !== '1');
+    }
+
+    /** GET council/files/{id}/preview: shows the file in the browser (PDF, image, Word, PowerPoint). */
+    public function preview(int $materialId)
+    {
+        $material = (new MaterialModel())->find($materialId)
+            ?? throw PageNotFoundException::forPageNotFound('That file does not exist.');
+
+        $link = MaterialFiles::externalUrl($material);
+        if ($link !== null) {
+            return redirect()->to($link);
+        }
+
+        $raw = base_url('council/files/' . $materialId);
+
+        return view('files/viewer', MaterialFiles::viewerData(
+            $material,
+            $raw,
+            $raw . '?download=1',
+            $raw . '/pdf',
+            $this->request->getGet('embed') === '1'
+        ));
+    }
+
+    /** GET council/files/{id}/pdf: an Office file converted to PDF for the viewer. */
+    public function pdf(int $materialId)
+    {
+        $material = (new MaterialModel())->find($materialId)
+            ?? throw PageNotFoundException::forPageNotFound('That file does not exist.');
+
+        return MaterialFiles::respondPdf($this->response, $material);
     }
 
     private function decide(int $submissionId, string $decision, string $remarks): RedirectResponse
@@ -128,13 +161,15 @@ class Approvals extends CouncilController
 
         // The stage it is at must be one this user may act on
         $stage = SubmissionModel::stageForStatus($submission['submission_status']);
-        $mine  = SubmissionModel::stagesFor(session()->get('roles') ?? []);
-        if ($stage === null || ! isset($mine[$stage['role']])) {
+        $roles = session()->get('roles') ?? [];
+        $mine  = SubmissionModel::stagesFor($roles);
+        if ($stage === null || ! isset($mine[$stage['status']])) {
             return redirect()->to(base_url('approval'))
                 ->with('error', 'This file is not waiting for your approval (it may already have been handled).');
         }
 
-        $newStatus = $model->decide($submission, $stage['role'], $decision, $remarks, (int) session()->get('user_id'));
+        $role      = SubmissionModel::actingRole($stage, $roles);
+        $newStatus = $model->decide($submission, $role, $decision, $remarks, (int) session()->get('user_id'));
         if ($newStatus === false) {
             return redirect()->to(base_url('approval'))
                 ->with('error', 'This file was already handled by someone else. The list has been refreshed.');

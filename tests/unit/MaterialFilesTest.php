@@ -40,12 +40,48 @@ final class MaterialFilesTest extends CIUnitTestCase
         $this->assertSame('', MaterialFiles::extension([]));
     }
 
+    public function testPreviewKindWithLibreOffice(): void
+    {
+        \App\Libraries\PreviewConverter::useBinary(__FILE__);
+        try {
+            foreach (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'odt', 'rtf'] as $ext) {
+                $this->assertSame('office', MaterialFiles::previewKind(['file_path' => "uploads/a.{$ext}", 'file_name' => "a.{$ext}"]), $ext);
+            }
+            $this->assertSame('pdf', MaterialFiles::previewKind(['file_path' => 'uploads/a.pdf', 'file_name' => 'a.pdf']));
+            $this->assertSame('text', MaterialFiles::previewKind(['file_path' => 'uploads/a.txt', 'file_name' => 'a.txt']));
+        } finally {
+            \App\Libraries\PreviewConverter::forget();
+        }
+    }
+
     public function testPreviewKind(): void
+    {
+        \App\Libraries\PreviewConverter::useBinary(null); // without LibreOffice
+        try {
+            $this->previewKindWithoutLibreOffice();
+        } finally {
+            \App\Libraries\PreviewConverter::forget();
+        }
+    }
+
+    public function testSrCodeComesFromTheSchoolEmail(): void
+    {
+        $this->assertSame('23-71674', MaterialFiles::srCode('23-71674@g.batstate-u.edu.ph'));
+        $this->assertSame('23-71674', MaterialFiles::srCode('  23-71674@g.batstate-u.edu.ph '));
+        $this->assertSame('123', MaterialFiles::srCode('test123-@g.batstate-u.edu.ph'), 'other addresses: their numbers');
+        $this->assertSame('', MaterialFiles::srCode('ana.reyes@gmail.com'), 'no numbers: no watermark');
+        $this->assertSame('', MaterialFiles::srCode(null));
+        $this->assertSame('', MaterialFiles::srCode('ana@site24-11111.example'), 'only the part before @ is read');
+    }
+
+    private function previewKindWithoutLibreOffice(): void
     {
         $this->assertSame('link', MaterialFiles::previewKind(['file_path' => 'https://x.com/a.pdf', 'file_name' => 'a.pdf']));
         $this->assertSame('pdf', MaterialFiles::previewKind(['file_path' => 'uploads/a.pdf', 'file_name' => 'a.pdf']));
         $this->assertSame('image', MaterialFiles::previewKind(['file_path' => 'uploads/a.jpg', 'file_name' => 'a.JPG']));
-        $this->assertSame('none', MaterialFiles::previewKind(['file_path' => 'uploads/a.docx', 'file_name' => 'a.docx']));
+        $this->assertSame('docx', MaterialFiles::previewKind(['file_path' => 'uploads/a.docx', 'file_name' => 'a.docx']));
+        $this->assertSame('pptx', MaterialFiles::previewKind(['file_path' => 'uploads/a.pptx', 'file_name' => 'a.PPTX']));
+        $this->assertSame('none', MaterialFiles::previewKind(['file_path' => 'uploads/a.doc', 'file_name' => 'a.doc']));
         $this->assertSame('none', MaterialFiles::previewKind(['file_path' => 'uploads/a.html', 'file_name' => 'a.html']));
     }
 

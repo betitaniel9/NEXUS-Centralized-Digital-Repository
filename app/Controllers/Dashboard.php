@@ -2,6 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Libraries\SemesterReview;
+use App\Models\DashboardModel;
+use App\Models\SubmissionModel;
+
 class Dashboard extends CouncilController
 {
     /** Badge-flip loading screen shown right after an SC member signs in. */
@@ -24,98 +28,94 @@ class Dashboard extends CouncilController
             return $this->committee();
         }
 
-        // TODO(db): fill everything below from the database.
-        // null / [] means "no data yet" and the page shows a dash or an empty message.
+        $stats = new DashboardModel();
+
         return $this->render('dashboard/index', 'dashboard', 'Dashboard', 'Overview of submissions and repository sections', [
-            'stats' => [
-                'published'          => null, // submissions with status 'Published'
-                'publishedThisMonth' => null,
-                'newSubmissions'     => null, // status 'Pending Review' / 'Under Technical Review'
-                'pendingApproval'    => null, // status 'Pending Secretary' / 'Pending Vice President' / 'Pending President'
-                'contributors'       => null, // distinct submissions.submitted_by
-                'newContributors'    => null, // first submission this month
-            ],
-
-            // Per month: [['month' => 'Jun', 'submitted' => int, 'published' => int], ...]
-            'monthly' => [],
-
-            // Items at each step + average days spent there (from approvals.created_at → reviewed_at)
-            'pipeline' => [
-                ['stage' => 'Committee review', 'count' => null, 'avgDays' => null],
-                ['stage' => 'Secretary',        'count' => null, 'avgDays' => null],
-                ['stage' => 'Vice President',   'count' => null, 'avgDays' => null],
-                ['stage' => 'President',        'count' => null, 'avgDays' => null],
-                ['stage' => 'Ready to Publish', 'count' => null, 'avgDays' => null],
-            ],
-
-            // Published materials per category: [['name' => 'Templates', 'count' => int], ...]
-            'topics' => [],
-
-            // Materials per year level: [['name' => '1st Year', 'count' => int], ...]
-            'yearLevels' => [],
-
-            // Technical Committee decisions in the last 6 months + latest remarks on returned items
-            'review' => [
-                'accepted' => null,
-                'returned' => null,
-                'remarks'  => [], // [['material' => '...', 'remark' => '...'], ...]
-            ],
-
-            // Submissions stuck at one step for more than 5 days:
-            // [['title' => '...', 'status' => 'Pending President', 'repository' => '...', 'days' => int], ...]
-            'waiting' => [],
-
-            // Latest activity_logs: [['actor' => 'President', 'text' => 'Approved SQL Quick Guide', 'time' => '1 hour ago', 'type' => 'approved|returned|other'], ...]
-            'activity' => [],
+            'stats'      => $stats->councilStats(),
+            'monthly'    => $stats->monthly(),
+            'pipeline'   => $stats->pipeline(),
+            'topics'     => $stats->topics(),
+            'yearLevels' => $stats->yearLevels(),
+            'review'     => $stats->committeeResults(),
+            'waiting'    => $stats->waitingTooLong(),
+            'activity'   => $stats->councilActivity(),
         ]);
     }
 
-    /** Technical Committee dashboard: review queue + assigned sections. */
+    /** Technical Committee dashboard: review queue + sections (every section; there is no assignment table). */
     private function committee(): string
     {
-        // TODO(db): fill from approvals / submissions / materials for this member's assigned sections.
+        $stats    = new DashboardModel();
+        $queue    = (new SubmissionModel())->reviewQueue();
+        $week     = (new SubmissionModel())->reviewerWeek((int) session()->get('user_id'));
+        $sections = (new SemesterReview())->sections();
+        $totals   = SemesterReview::totals($sections);
+        $files    = $stats->materialCounts();
+        $returns  = $stats->returnReasons(Committee::RETURN_REASONS);
+
+        $late = DashboardModel::LATE_AFTER_DAYS;
+        $days = static fn (array $r) => max(0, (int) $r['submitted_days']);
+        $aged = static fn (int $min, int $max) => count(array_filter($queue, static fn ($r) => $days($r) >= $min && $days($r) <= $max));
+
+        $oldest = array_filter($queue, static fn ($r) => $days($r) > $late);
+        usort($oldest, static fn ($a, $b) => $days($b) <=> $days($a));
+        $left   = static fn (array $tasks) => count(array_filter($tasks, static fn ($t) => ! $t['done']));
+
         return $this->render('committee/dashboard', 'dashboard', 'Dashboard', 'Overview of your review queue and assigned repository sections', [
             'weekLabel' => week_range_label(),
             'stats'     => [
-                'toReview'        => null,
-                'overdue'         => null, // waiting more than 5 days
-                'acceptedWeek'    => null,
-                'returnedWeek'    => null,
-                'avgReviewDays'   => null, // arrival → committee decision
-                'filesInSections' => null,
-                'activeFiles'     => null,
-                'brokenLinks'     => null,
-                'brokenSections'  => null, // how many sections have a broken link
-                'oldMaterials'    => null,
-                'sectionsDone'    => null, // sections reviewed this semester
-                'sectionsTotal'   => null,
-                'tasksDone'       => null,
-                'tasksTotal'      => null,
+                'toReview'        => count($queue),
+                'overdue'         => count($oldest),
+                'acceptedWeek'    => $week['accepted'],
+                'returnedWeek'    => $week['returned'],
+                'avgReviewDays'   => $stats->avgReviewDays(),
+                'filesInSections' => $files['files'],
+                'activeFiles'     => $files['active'],
+                'brokenLinks'     => $totals['brokenLeft'],
+                'brokenSections'  => $totals['brokenSections'],
+                'oldMaterials'    => $totals['oldLeft'],
+                'sectionsDone'    => $totals['reviewed'],
+                'sectionsTotal'   => $totals['sections'],
+                'tasksDone'       => $totals['tasksDone'],
+                'tasksTotal'      => $totals['tasksTotal'],
             ],
 
-            // Last four weeks: [['week' => '19 Oct', 'accepted' => int, 'returned' => int], ...]
-            'weekly' => [],
+            'weekly' => $stats->weeklyReviews(),
 
-            // Items waiting for this member, grouped by age (labels are fixed; counts come from the DB)
             'queueAge' => [
-                ['label' => 'Today',            'count' => null],
-                ['label' => '1 to 2 days',      'count' => null],
-                ['label' => '3 to 5 days',      'count' => null],
-                ['label' => 'More than 5 days', 'count' => null, 'late' => true],
+                ['label' => 'Today',            'count' => $aged(0, 0)],
+                ['label' => '1 to 2 days',      'count' => $aged(1, 2)],
+                ['label' => '3 to 5 days',      'count' => $aged(3, $late)],
+                ['label' => 'More than 5 days', 'count' => count($oldest), 'late' => true],
             ],
 
-            // [['name' => '...', 'files' => int, 'broken' => int, 'old' => int, 'state' => 'in_progress|ready|reviewed'], ...]
-            'sections' => [],
+            'sections' => array_map(static fn ($s) => [
+                'name'   => $s['name'],
+                'files'  => $s['files'],
+                'broken' => $left($s['brokenLinks']),
+                'old'    => $left($s['oldMaterials']),
+                'state'  => $s['state'],
+            ], $sections),
 
-            // From submissions.rejection_reason ("<reason>: <remarks>") this week: [['reason' => '...', 'count' => int], ...]
-            'returnReasons' => [],
-            'returnedCount' => null,
+            'returnReasons' => $returns['reasons'],
+            'returnedCount' => $returns['total'],
 
-            // Oldest items waiting more than 5 days: [['title' => '...', 'section' => '...', 'yearLevel' => '...', 'days' => int], ...]
-            'oldest' => [],
+            'oldest' => array_map(static fn ($r) => [
+                'title'     => $r['title'],
+                'section'   => $r['category_name'],
+                'yearLevel' => $r['year_level_name'] ?? 'All years',
+                'days'      => $days($r),
+            ], array_slice($oldest, 0, 5)),
 
-            // activity_logs for this member's sections: [['title' => 'Accepted SQL joins notes', 'note' => 'Sent to Secretary', 'time' => '35 minutes ago'], ...]
-            'activity' => [],
+            'activity' => array_map(static fn ($a) => [
+                'title' => $a['text'],
+                'note'  => $a['actor'],
+                'time'  => $a['time'],
+            ], $stats->recentActivity(6, [
+                'material_submitted', 'material_uploaded', 'submission_approved', 'submission_returned',
+                'material_updated', 'material_file_replaced', 'material_deleted', 'material_link_fixed',
+                'material_archived', 'section_reviewed', 'folder_added',
+            ])),
         ]);
     }
 }

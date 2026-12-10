@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\MaterialFiles;
+use App\Libraries\SemesterReview;
 use App\Models\MaterialModel;
 use App\Models\SubmissionModel;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -11,9 +12,8 @@ use CodeIgniter\HTTP\RedirectResponse;
  * Technical Committee workspace: Review, My sections, Semester review.
  * (The committee Dashboard is served by Dashboard::index based on role.)
  *
- * My sections (list + upload) uses the database. The other pages are not connected yet:
- * their lists are empty and their actions redirect back with a "not connected" notice.
- * Each TODO(db) says what to load or save.
+ * Every page and action uses the database. There is no section-assignment table, so every
+ * committee member works on every section. The semester review is in App\Libraries\SemesterReview.
  */
 class Committee extends CouncilController
 {
@@ -64,7 +64,7 @@ class Committee extends CouncilController
         }
         $daysSince = static fn (array $r) => max(0, (int) $r['submitted_days']);
 
-        return $this->render('committee/review', 'review', 'Review', 'Check student submissions before sending accepted files to the Secretary', [
+        return $this->render('committee/review', 'review', 'Review', 'Check student submissions before sending accepted files for approval', [
             'stats' => [
                 'toReview'     => count($all),
                 'acceptedWeek' => $week['accepted'],
@@ -86,6 +86,8 @@ class Committee extends CouncilController
                 'fileType'    => MaterialFiles::externalUrl($r) !== null ? 'link' : (MaterialFiles::extension($r) ?: 'file'),
                 'fileSize'    => (int) $r['file_size'],
                 'fileUrl'     => base_url('council/files/' . (int) $r['material_id']),
+                'previewUrl'  => base_url('council/files/' . (int) $r['material_id'] . '/preview'),
+                'watermark'   => MaterialFiles::srCode($r['submitter_email'] ?? null), // drawn on each preview page
             ], $queue),
 
             'checklist'     => self::CHECKLIST,
@@ -100,7 +102,7 @@ class Committee extends CouncilController
         ]);
     }
 
-    /** Committee accepts a student submission (all checklist items ticked) → Secretary. */
+    /** Committee accepts a student submission (all checklist items ticked) → Secretary / VP. */
     public function accept(int $submissionId): RedirectResponse
     {
         $checks = (array) $this->request->getPost('checks');
@@ -159,19 +161,44 @@ class Committee extends CouncilController
         $filters     = $this->currentFilters();
         $filters['sort'] = $this->request->getGet('sort') ?: 'newest';
         $submissions = new SubmissionModel();
-        $options     = (new MaterialModel())->options();
+        $materials   = new MaterialModel();
+        $options     = $materials->options();
 
-        $all  = $submissions->materialsWithStatus();
+        // The repository being looked at ('' = every repository); an unknown id falls back to all
+        $repoId     = ctype_digit($filters['repository']) ? (int) $filters['repository'] : 0;
+        $repository = $repoId > 0 ? $materials->findCategory($repoId) : null;
+        if ($repository === null) {
+            $filters['repository'] = '';
+        }
+        if (! ctype_digit($filters['year_level'])) {
+            $filters['year_level'] = '';
+        }
+
+        // Stat cards: every file in this repository, whatever the other filters say
+        $all = $submissions->materialsWithStatus(['repository' => $filters['repository']]);
+
+        // The list: repository + year level + search + status filters
         $rows = $submissions->materialsWithStatus($filters);
+
         $userId = (int) session()->get('user_id');
 
         $count = static fn (callable $test) => count(array_filter($all, $test));
 
+        $semester = SemesterReview::totals((new SemesterReview())->sections());
+
+        // There is no section-assignment table: every committee member works on every section.
         return $this->render('committee/sections', 'my-sections', 'My Sections', 'Upload and organize materials in your assigned repository sections', [
-            // TODO(db): there is no section-assignment table yet, so every section is shown.
+            'repository' => $repository === null ? null : [
+                'id'          => (int) $repository['category_id'],
+                'name'        => $repository['category_name'],
+                'description' => (string) ($repository['description'] ?? ''),
+                'updateUrl'   => base_url('my-sections/repositories/' . (int) $repository['category_id'] . '/update'),
+                'deleteUrl'   => base_url('my-sections/repositories/' . (int) $repository['category_id'] . '/delete'),
+                'files'       => $materials->countInCategory((int) $repository['category_id']), // any file blocks deleting
+            ],
             'stats' => [
-                'total'    => count($all),
-                'sections' => null,
+                'total'    => count(array_filter($all, static fn ($m) => $m['archived_at'] === null)),
+                'sections' => null, // null = "every section" (no assignments to count)
                 'active'   => $count(static fn ($m) => $m['status'] === 'Published'),
                 'review'   => $count(static fn ($m) => SubmissionModel::stageForStatus($m['status']) !== null || in_array($m['status'], SubmissionModel::REVIEW_STATUSES, true)),
                 'returned' => $count(static fn ($m) => in_array($m['status'], ['Revision Required', 'Rejected'], true)),
@@ -192,17 +219,19 @@ class Committee extends CouncilController
                 'mine'        => (int) $m['uploaded_by'] === $userId,
                 'fileType'    => MaterialFiles::externalUrl($m) !== null ? 'link' : MaterialFiles::extension($m),
                 'fileSize'    => (int) $m['file_size'],
-                'fileUrl'     => base_url('council/files/' . (int) $m['material_id']),
+                'fileUrl'     => base_url('council/files/' . (int) $m['material_id'] . '/preview'),
+                'fileMissing' => MaterialFiles::isMissing($m),
+                'updateUrl'   => base_url('my-sections/' . (int) $m['material_id'] . '/update'),
+                'deleteUrl'   => base_url('my-sections/' . (int) $m['material_id'] . '/delete'),
             ], $rows),
             'page'      => 1,
             'pageCount' => 1,
             'totalRows' => count($rows),
 
             // Right column
-            'semester' => null, // ['label' => '1st semester · AY 2026–2027', 'reviewed' => int, 'sections' => int,
-                                //  'tasksDone' => int, 'tasksTotal' => int, 'brokenLeft' => int, 'oldLeft' => int]
-            // No section-assignment table yet: the panel lists every section (the committee can add more).
-            'assignedSections' => (new MaterialModel())->sectionsWithCounts(),
+            'semester' => ['label' => SemesterReview::term()['label']] + $semester,
+            // No section-assignment table: the panel lists every section.
+            'assignedSections' => $materials->sectionsWithCounts(),
 
             'filters'       => $filters,
             'repositories'  => $options['repositories'],
@@ -224,7 +253,7 @@ class Committee extends CouncilController
 
     /**
      * Committee uploads a checked material (a file or a download link).
-     * It goes to the Secretary next: Secretary → Vice President → President → published.
+     * It goes to the Secretary / VP next: (Secretary or VP) → (President or Advisor) → published.
      */
     public function upload(): RedirectResponse
     {
@@ -266,8 +295,15 @@ class Committee extends CouncilController
                 ->with('error', 'Upload failed. Choose a file to upload (or paste a Google Drive link).');
         }
 
-        $title  = trim((string) $this->request->getPost('title'));
-        $stored = $hasFile ? MaterialFiles::store($file) : MaterialFiles::forLink($link, $title);
+        $title = trim((string) $this->request->getPost('title'));
+        try {
+            $stored = $hasFile ? MaterialFiles::store($file) : MaterialFiles::forLink($link, $title);
+        } catch (\Throwable $e) {
+            log_message('error', 'Committee upload: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Upload failed. The file could not be saved on the server. Please try again.');
+        }
 
         $submissionId = (new SubmissionModel())->createFromCommittee([
             'title'         => $title,
@@ -285,13 +321,91 @@ class Committee extends CouncilController
                 ->with('error', 'Upload failed due to a server error. Please try again.');
         }
 
-        return redirect()->to(base_url('my-sections'))
-            ->with('success', '"' . $title . '" was uploaded and sent to the Secretary for approval.');
+        return redirect()->to(base_url('my-sections?repository=' . (int) $this->request->getPost('section_id')))
+            ->with('success', '"' . $title . '" was uploaded and sent to the Secretary / Vice President for approval.');
+    }
+
+    // ---------------------------------------------------------------- Repositories
+    // The 8 landing-page repositories (categories) come from Config\Nexus via LibraryStructureSeeder.
+    // The Committee can add more and rename / describe any of them. Year levels (1st–4th) stay fixed.
+
+    /** POST my-sections/repositories: adds a repository (categories row) and opens it. */
+    public function addRepository(): RedirectResponse
+    {
+        return $this->addFolder('categories', 'Repository', [
+            'name'        => ['label' => 'Repository name', 'rules' => 'required|max_length[100]|is_unique[categories.category_name]',
+                              'errors' => ['is_unique' => 'A repository with that name already exists.']],
+            'description' => ['label' => 'Description', 'rules' => 'permit_empty|max_length[1000]'],
+        ], fn () => [
+            'category_name' => trim((string) $this->request->getPost('name')),
+            'description'   => trim((string) $this->request->getPost('description')) ?: null,
+        ], static fn (int $id) => 'my-sections?repository=' . $id);
+    }
+
+    /** POST my-sections/repositories/{id}/update: renames a repository and / or changes its description. */
+    public function updateRepository(int $categoryId): RedirectResponse
+    {
+        $materials = new MaterialModel();
+        $category  = $materials->findCategory($categoryId);
+        if ($category === null) {
+            return redirect()->to(base_url('my-sections'))->with('error', 'That repository no longer exists.');
+        }
+
+        $back = redirect()->to(base_url('my-sections?repository=' . $categoryId));
+        $post = array_map(static fn ($v) => is_string($v) ? trim($v) : $v, $this->request->getPost());
+        $rules = [
+            'name'        => ['label' => 'Repository name', 'rules' => 'required|max_length[100]|is_unique[categories.category_name,category_id,' . $categoryId . ']',
+                              'errors' => ['is_unique' => 'Another repository already has that name.']],
+            'description' => ['label' => 'Description', 'rules' => 'permit_empty|max_length[1000]'],
+        ];
+        if (! $this->validateData($post, $rules)) {
+            return $back->with('error', 'Repository not saved. ' . implode(' ', $this->validator->getErrors()));
+        }
+
+        $name = (string) $post['name'];
+        $data = ['category_name' => $name, 'description' => ((string) ($post['description'] ?? '')) ?: null];
+        if (! $materials->updateCategory($categoryId, $data)) {
+            return $back->with('error', 'Repository not saved due to a server error.');
+        }
+
+        $this->log('repository_updated', $category['category_name'] === $name
+            ? 'Updated the description of repository "' . $name . '".'
+            : 'Renamed repository "' . $category['category_name'] . '" to "' . $name . '".', $categoryId, 'categories');
+
+        return $back->with('success', 'Repository "' . $name . '" was saved.');
+    }
+
+    /**
+     * POST my-sections/repositories/{id}/delete: deletes a repository, only when it holds no files at all
+     * (published, in review, returned or archived). Files must be moved or deleted first.
+     */
+    public function deleteRepository(int $categoryId): RedirectResponse
+    {
+        $materials = new MaterialModel();
+        $category  = $materials->findCategory($categoryId);
+        if ($category === null) {
+            return redirect()->to(base_url('my-sections'))->with('error', 'That repository no longer exists.');
+        }
+
+        $name  = $category['category_name'];
+        $files = $materials->countInCategory($categoryId);
+        if ($files > 0) {
+            return redirect()->to(base_url('my-sections?repository=' . $categoryId))->with('error',
+                '"' . $name . '" was not deleted: it still has ' . number_format($files) . ' ' . ($files === 1 ? 'file' : 'files')
+                . '. Move each file to another repository (Edit) or delete it first.');
+        }
+
+        if (! $materials->deleteCategory($categoryId)) {
+            return redirect()->to(base_url('my-sections?repository=' . $categoryId))
+                ->with('error', '"' . $name . '" was not deleted due to a server error.');
+        }
+
+        $this->log('repository_deleted', 'Deleted the empty repository "' . $name . '".', $categoryId, 'categories');
+
+        return redirect()->to(base_url('my-sections'))->with('success', 'Repository "' . $name . '" was deleted.');
     }
 
     // ---------------------------------------------------------------- Subjects
-    // Sections (the 8 landing-page sections) and year levels (1st–4th) are fixed in Config\Nexus and
-    // created by LibraryStructureSeeder. The Committee only adds subjects.
 
     /** Adds a subject (subjects row), e.g. "IT 211 · Data Structures". */
     public function addSubject(): RedirectResponse
@@ -309,8 +423,9 @@ class Committee extends CouncilController
     /**
      * @param array    $rules Validation rules for the POST
      * @param callable $row   Builds the row to insert from the POST
+     * @param callable|null $to Page to go to afterwards, from the new id (default: my-sections)
      */
-    private function addFolder(string $table, string $label, array $rules, callable $row): RedirectResponse
+    private function addFolder(string $table, string $label, array $rules, callable $row, ?callable $to = null): RedirectResponse
     {
         // Trim before validating so "  1st year " can't slip past the uniqueness check
         $post = array_map(static fn ($v) => is_string($v) ? trim($v) : $v, $this->request->getPost());
@@ -336,82 +451,277 @@ class Committee extends CouncilController
             'ip_address'  => $this->request->getIPAddress(),
         ]);
 
-        return redirect()->to(base_url('my-sections'))->with('success', $label . ' "' . $name . '" was added.');
+        return redirect()->to(base_url($to !== null ? $to($id) : 'my-sections'))->with('success', $label . ' "' . $name . '" was added.');
     }
 
+    /**
+     * POST my-sections/{id}/update: material details (title, section, year level) and, if one was chosen,
+     * a replacement file. The old stored file is deleted once the new one is saved.
+     * TODO(db): 'resource_type' and 'state' have no columns yet, so they are not saved.
+     */
     public function update(int $materialId): RedirectResponse
     {
-        // TODO(db): update materials (title/file_name, category_id, year_level_id, type, state);
-        // if a 'replacement' file was uploaded, store it and update file_path / file_type / file_size.
-        return $this->notConnected();
+        $materials = new MaterialModel();
+        $material  = $materials->find($materialId);
+        if ($material === null) {
+            return redirect()->to(base_url('my-sections'))->with('error', 'That material no longer exists.');
+        }
+
+        $file    = $this->request->getFile('replacement');
+        $hasFile = $file !== null && $file->getError() !== UPLOAD_ERR_NO_FILE;
+
+        $rules = [
+            'title'         => ['label' => 'Name', 'rules' => 'required|max_length[255]'],
+            'section_id'    => ['label' => 'Section', 'rules' => 'required|is_natural_no_zero|is_not_unique[categories.category_id]'],
+            'year_level_id' => ['label' => 'Year level', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[year_levels.year_level_id]'],
+        ];
+        if ($hasFile) {
+            $rules['replacement'] = [
+                'label'  => 'Replacement file',
+                'rules'  => 'uploaded[replacement]|max_size[replacement,' . MaterialFiles::MAX_KB . ']|ext_in[replacement,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+                'errors' => [
+                    'uploaded' => 'The replacement file could not be uploaded. It may be larger than the server allows.',
+                    'max_size' => 'The replacement file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                    'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be uploaded.',
+                ],
+            ];
+        }
+
+        if (! $this->validate($rules)) {
+            return redirect()->to(base_url('my-sections'))
+                ->with('error', 'Not saved. ' . implode(' ', $this->validator->getErrors()));
+        }
+
+        $title = trim((string) $this->request->getPost('title'));
+        $data  = [
+            'title'         => $title,
+            'category_id'   => (int) $this->request->getPost('section_id'),
+            'year_level_id' => ((int) $this->request->getPost('year_level_id')) ?: null,
+        ];
+
+        $stored = null;
+        if ($hasFile) {
+            try {
+                $stored = MaterialFiles::store($file);
+            } catch (\Throwable $e) {
+                log_message('error', 'Committee replace file: ' . $e->getMessage());
+
+                return redirect()->to(base_url('my-sections'))
+                    ->with('error', 'Not saved. The replacement file could not be saved on the server.');
+            }
+            $data += $stored;
+        }
+
+        if (! $materials->update($materialId, $data)) {
+            if ($stored !== null) {
+                MaterialFiles::discard($stored);
+            }
+
+            return redirect()->to(base_url('my-sections'))->with('error', 'Not saved due to a server error.');
+        }
+
+        if ($stored !== null) {
+            MaterialFiles::discard($material); // old file (does nothing for links or files already gone)
+        }
+
+        db_connect()->table('activity_logs')->insert([
+            'user_id'     => (int) session()->get('user_id'),
+            'action'      => $stored !== null ? 'material_file_replaced' : 'material_updated',
+            'description' => '"' . $title . '" ' . ($stored !== null ? 'got a new file.' : 'details were updated.'),
+            'entity_type' => 'materials',
+            'entity_id'   => $materialId,
+            'ip_address'  => $this->request->getIPAddress(),
+        ]);
+
+        return redirect()->to(base_url('my-sections'))
+            ->with('success', '"' . $title . '" was saved' . ($stored !== null ? ' with its new file.' : '.'));
     }
 
+    /**
+     * POST my-sections/{id}/delete: deletes a material for good, with its submissions and approvals,
+     * likes, bookmarks and stored file. (Old materials can be archived instead, in the semester review.)
+     */
     public function delete(int $materialId): RedirectResponse
     {
-        // TODO(db): delete the material row and its stored file.
-        return $this->notConnected();
+        $materials = new MaterialModel();
+        $material  = $materials->find($materialId);
+        if ($material === null) {
+            return redirect()->to(base_url('my-sections'))->with('error', 'That material no longer exists.');
+        }
+
+        if (! $materials->deleteWithHistory($material)) {
+            return redirect()->to(base_url('my-sections'))->with('error', '"' . $material['title'] . '" was not deleted due to a server error.');
+        }
+
+        $this->log('material_deleted', 'Deleted "' . $material['title'] . '".', $materialId);
+
+        return redirect()->to(base_url('my-sections'))->with('success', '"' . $material['title'] . '" was deleted.');
     }
 
     // ---------------------------------------------------------------- Semester review
 
     public function semester(): string
     {
+        $sections = (new SemesterReview())->sections();
+
         return $this->render('committee/semester', 'semester-review', 'Semester Review', 'Fix links, remove old materials and confirm each section for the semester', [
-            // TODO(db): no semester table yet. When added:
-            // ['label' => '1st semester · AY 2026–2027', 'deadline' => '2026-11-30', 'open' => true]
-            'term' => null,
-
-            'stats' => [
-                'reviewed'   => null,
-                'sections'   => null,
-                'brokenLeft' => null,
-                'oldLeft'    => null,
-                'tasksDone'  => null,
-                'tasksTotal' => null,
-            ],
-
-            // [['id' => int, 'name' => 'Academic Reviewers', 'files' => int, 'state' => 'in_progress|ready|reviewed',
-            //   'tasksDone' => int, 'tasksTotal' => int,
-            //   'brokenLinks' => [['id' => int, 'fileName' => '...', 'yearLevel' => '...', 'link' => '...',
-            //                      'problem' => '404 error', 'lastChecked' => '2026-11-08', 'done' => bool, 'doneNote' => '...'], ...],
-            //   'oldMaterials' => [['id' => int, 'fileName' => '...', 'yearLevel' => '...', 'type' => '...',
-            //                       'reason' => 'Outdated syllabus', 'uploaded' => '2023-06-01', 'done' => bool], ...],
-            //   'needsNewMaterial' => ['done' => bool, 'note' => '...'],
-            //   'checks' => [['label' => 'Verify file classification', 'note' => '...', 'done' => bool], ...],
-            // ], ...]
-            'sections'   => [],
+            'term'       => SemesterReview::term(),
+            'stats'      => SemesterReview::totals($sections),
+            'sections'   => $sections,
             'selectedId' => (int) $this->request->getGet('section') ?: null,
-
-            'result' => session()->getFlashdata('result'),
+            'result'     => session()->getFlashdata('result'),
         ]);
     }
 
+    /** Back to the semester review, with the material's section selected. */
+    private function backToSection(?array $material): RedirectResponse
+    {
+        return redirect()->to(base_url('semester-review' . ($material ? '?section=' . (int) $material['category_id'] : '')));
+    }
+
+    /**
+     * POST semester-review/link/{id}: a material whose file is missing gets a working download link.
+     * The link is opened first (Config\Nexus::$verifyLinks); one that fails is not saved.
+     */
     public function fixLink(int $materialId): RedirectResponse
     {
-        // TODO(db): validate 'link' (valid_url), save it to materials.file_path, check that it opens, mark the task done.
-        return $this->notConnected();
+        $material = (new MaterialModel())->find($materialId);
+        if ($material === null || $material['archived_at'] !== null) {
+            return redirect()->to(base_url('semester-review'))->with('error', 'That material no longer exists.');
+        }
+        if (! MaterialFiles::isMissing($material)) {
+            return $this->backToSection($material)->with('error', '"' . $material['title'] . '" already opens. Only missing files need a new link.');
+        }
+
+        $rules = ['link' => [
+            'label'  => 'New link',
+            'rules'  => 'required|max_length[500]|valid_url_strict[https,http]',
+            'errors' => ['valid_url_strict' => 'The new link must be a full web address starting with http:// or https://'],
+        ]];
+        if (! $this->validate($rules)) {
+            return $this->backToSection($material)->with('error', 'Link not saved. ' . implode(' ', $this->validator->getErrors()));
+        }
+
+        $link    = trim((string) $this->request->getPost('link'));
+        $problem = $this->linkProblem($link);
+        if ($problem !== null) {
+            return $this->backToSection($material)->with('error', 'Link not saved: ' . $problem . ' Check that the link is shared publicly and try again.');
+        }
+
+        // Keep the material's name; only the file location changes
+        $stored = MaterialFiles::forLink($link, $material['title']);
+        unset($stored['file_name']);
+        if (! (new MaterialModel())->update($materialId, $stored)) {
+            return $this->backToSection($material)->with('error', 'Link not saved due to a server error.');
+        }
+
+        (new SemesterReview())->recordTask('link', $material, (int) session()->get('user_id'),
+            config('Nexus')->verifyLinks ? 'New download link verified' : 'New download link saved');
+        $this->log('material_link_fixed', 'Gave "' . $material['title'] . '" a new download link.', $materialId);
+
+        return $this->backToSection($material)->with('success', '"' . $material['title'] . '" now has a working download link.');
     }
 
+    /** Why a link does not open (HTTP error, unreachable), or null when it opens / checking is off. */
+    private function linkProblem(string $link): ?string
+    {
+        if (! config('Nexus')->verifyLinks) {
+            return null;
+        }
+
+        try {
+            $response = \Config\Services::curlrequest([
+                'timeout'         => 8,
+                'connect_timeout' => 5,
+                'http_errors'     => false,
+                'allow_redirects' => ['max' => 5],
+            ], null, null, false)->get($link);
+        } catch (\Throwable $e) {
+            return 'the link could not be opened (no answer from the site).';
+        }
+
+        $code = $response->getStatusCode();
+
+        return $code >= 400 ? 'the link returns an error (HTTP ' . $code . ').' : null;
+    }
+
+    /**
+     * POST semester-review/remove/{id}: removes an old material from the student repository.
+     * It is archived (hidden from students), not deleted, so its review history stays.
+     */
     public function removeMaterial(int $materialId): RedirectResponse
     {
-        // TODO(db): remove the outdated material from the student repository and mark the task done.
-        return $this->notConnected();
+        $material = (new MaterialModel())->find($materialId);
+        if ($material === null) {
+            return redirect()->to(base_url('semester-review'))->with('error', 'That material no longer exists.');
+        }
+        if ($material['archived_at'] !== null) {
+            return $this->backToSection($material)->with('error', '"' . $material['title'] . '" was already removed.');
+        }
+
+        $age = (int) db_connect()->query('SELECT TIMESTAMPDIFF(DAY, ?, NOW()) AS d', [$material['created_at']])->getRow()->d;
+        if ($age <= SemesterReview::OLD_AFTER_DAYS) {
+            return $this->backToSection($material)->with('error', '"' . $material['title'] . '" is less than a year old, so it is not due for removal.');
+        }
+
+        db_connect()->table('materials')->where('material_id', $materialId)
+            ->set('archived_at', 'NOW()', false)->update(); // database clock, like the other timestamps
+        (new SemesterReview())->recordTask('old', $material, (int) session()->get('user_id'));
+        $this->log('material_archived', 'Removed old material "' . $material['title'] . '" from the student repository.', $materialId);
+
+        return $this->backToSection($material)->with('success', '"' . $material['title'] . '" was removed from the student repository.');
     }
 
+    /** POST semester-review/section/{id}/reviewed: only when every task in the section is done. */
     public function markReviewed(int $sectionId): RedirectResponse
     {
-        // TODO(db): only if every task in the section is done: record the section as reviewed for this semester,
-        // then ->with('result', ['type' => 'section_reviewed', 'section' => ..., 'term' => ...,
-        //   'sectionTasks' => int,                       // tasks in this section
-        //   'reviewed' => int, 'sections' => int,        // sections reviewed / assigned
-        //   'tasksDone' => int, 'tasksTotal' => int]);   // across all assigned sections
-        return $this->notConnected();
+        $review  = new SemesterReview();
+        $section = $review->section($sectionId);
+        if ($section === null) {
+            return redirect()->to(base_url('semester-review'))->with('error', 'That section no longer exists.');
+        }
+
+        $back = redirect()->to(base_url('semester-review?section=' . $sectionId));
+        if ($section['state'] === 'reviewed') {
+            return $back->with('error', $section['name'] . ' was already marked as reviewed this semester.');
+        }
+        if ($section['tasksDone'] < $section['tasksTotal']) {
+            $left = $section['tasksTotal'] - $section['tasksDone'];
+
+            return $back->with('error', $section['name'] . ' still has ' . $left . ' ' . ($left === 1 ? 'task' : 'tasks') . ' to finish.');
+        }
+
+        if (! $review->markReviewed($sectionId, (int) session()->get('user_id'))) {
+            return $back->with('error', $section['name'] . ' was already marked as reviewed this semester.');
+        }
+
+        $term   = SemesterReview::term();
+        $totals = SemesterReview::totals($review->sections());
+        $this->log('section_reviewed', 'Marked ' . $section['name'] . ' as reviewed for the ' . $term['label'] . '.', $sectionId, 'categories');
+
+        return $back->with('result', [
+            'type'         => 'section_reviewed',
+            'section'      => $section['name'],
+            'term'         => $term['label'],
+            'sectionTasks' => $section['tasksTotal'],
+            'reviewed'     => $totals['reviewed'],
+            'sections'     => $totals['sections'],
+            'tasksDone'    => $totals['tasksDone'],
+            'tasksTotal'   => $totals['tasksTotal'],
+        ]);
     }
 
     // ---------------------------------------------------------------- helpers
 
-    private function notConnected(): RedirectResponse
+    private function log(string $action, string $description, int $entityId, string $entity = 'materials'): void
     {
-        return redirect()->back()->with('error', 'This action is not connected to the database yet.');
+        db_connect()->table('activity_logs')->insert([
+            'user_id'     => (int) session()->get('user_id'),
+            'action'      => $action,
+            'description' => $description,
+            'entity_type' => $entity,
+            'entity_id'   => $entityId,
+            'ip_address'  => $this->request->getIPAddress(),
+        ]);
     }
 }

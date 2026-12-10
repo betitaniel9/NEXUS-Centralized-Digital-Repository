@@ -86,7 +86,6 @@
     const path = q('[data-preview-path]');
     const download = q('[data-preview-download]');
     const frame = q('[data-preview-frame]');
-    const image = q('[data-preview-image]');
     const none = q('[data-preview-none]');
     const meta = q('[data-preview-meta]');
     let opener = null;
@@ -102,16 +101,15 @@
         meta.textContent = d.meta;
         download.href = d.downloadUrl;
 
-        frame.hidden = d.kind !== 'pdf';
-        image.hidden = d.kind !== 'image';
-        none.hidden = d.kind === 'pdf' || d.kind === 'image';
+        // Every previewable type (pictures too) loads the viewer page (data-view-url) in the frame:
+        // it draws the uploader's SR code watermark on each page
+        const inFrame = ['pdf', 'image', 'office', 'docx', 'pptx', 'text'].includes(d.kind);
+        frame.hidden = !inFrame;
+        none.hidden = inFrame;
 
-        if (d.kind === 'pdf') {
+        if (inFrame) {
             frame.title = 'Preview of ' + d.title;
             frame.src = d.viewUrl;
-        } else if (d.kind === 'image') {
-            image.alt = d.title;
-            image.src = d.viewUrl;
         }
 
         modal.showModal();
@@ -119,7 +117,6 @@
 
     function resetPreview() {
         frame.removeAttribute('src');
-        image.removeAttribute('src');
         if (opener) opener.focus();
     }
 
@@ -135,7 +132,8 @@
     });
 })();
 
-/* "Share your notes" form: open/close, school-email check, chosen file name, no double submit. */
+/* "Share your notes" dialog: open/close. Signed in: the upload form (chosen file name, no double submit).
+   Guests: "Create account" / "I have an account" links that bring them back to the form after signing in. */
 (function () {
     'use strict';
 
@@ -143,10 +141,7 @@
     if (!dialog) return;
 
     const form = dialog.querySelector('form');
-    const email = dialog.querySelector('[data-domain]');
-    const fileInput = dialog.querySelector('[data-share-file]');
-    const fileName = dialog.querySelector('[data-share-file-name]');
-    const submit = dialog.querySelector('[data-share-submit]');
+    const go = dialog.querySelector('[data-share-go]');
     let opener = null;
 
     function open(btn) {
@@ -155,8 +150,7 @@
         const side = document.getElementById('libSide');
         if (side && side.classList.contains('open')) document.querySelector('.lib-menu-btn').click();
         dialog.showModal();
-        const first = dialog.querySelector('input:not([type="hidden"]):not([tabindex="-1"])');
-        if (first && !first.value) first.focus();
+        if (go) go.focus();
     }
 
     document.querySelectorAll('[data-share-open]').forEach((btn) => {
@@ -168,28 +162,92 @@
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('close', () => { if (opener) opener.focus(); });
 
-    // Opened from the landing page (?share=1) or after an error: show it straight away
+    // Opened from the landing page (?share=1), after signing in, or after an error: show it straight away
     if (dialog.hasAttribute('data-autoopen')) open(null);
 
-    // Only school G Suite addresses (any letter case)
-    const domain = (email.dataset.domain || '').toLowerCase();
-    function checkEmail() {
-        const v = email.value.trim().toLowerCase();
-        email.setCustomValidity(v === '' || v.endsWith(domain) ? '' : 'Use your school G Suite email ending in ' + domain);
-    }
-    email.addEventListener('input', checkEmail);
-    checkEmail();
+    if (!form) return;
+
+    const fileInput = form.querySelector('[data-share-file]');
+    const fileName = form.querySelector('[data-share-file-name]');
+    const submit = form.querySelector('[data-share-submit]');
 
     fileInput.addEventListener('change', () => {
         const f = fileInput.files[0];
         fileName.textContent = f ? f.name : 'Choose a file';
-        const title = dialog.querySelector('#shareTitle');
+        const title = form.querySelector('#shareTitle');
         if (f && title && !title.value) title.value = f.name.replace(/\.[^.]+$/, '');
     });
 
     form.addEventListener('submit', () => {
         submit.disabled = true;
         submit.textContent = 'Sending…';
+    });
+})();
+
+/* Like + Save: sent in the background, the button updates in place.
+   The CSRF token changes after every POST, so the new one is copied into every form on the page. */
+(function () {
+    'use strict';
+
+    const forms = document.querySelectorAll('form[data-react]');
+    if (!forms.length) return;
+
+    function setToken(token) {
+        if (!token) return;
+        document.querySelectorAll('input[name="csrf_test_name"]').forEach((input) => { input.value = token; });
+    }
+
+    forms.forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = form.querySelector('button');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                if (res.status === 429) { // guest liking too fast: say so on the button, keep the page
+                    const busy = await res.json().catch(() => ({}));
+                    setToken(busy.csrf);
+                    btn.title = busy.error || 'Too many likes at once. Wait a minute and try again.';
+                    return;
+                }
+                if (res.redirected || !res.ok) { form.submit(); return; } // e.g. signed out meanwhile
+                const data = await res.json();
+                setToken(data.csrf);
+
+                const kind = form.dataset.react;
+                const icon = btn.querySelector('i');
+                const title = (btn.getAttribute('aria-label') || '').replace(/^(Unlike|Like|Remove from saved|Save) /, '');
+                btn.setAttribute('aria-pressed', String(data.on));
+                icon.classList.toggle('fa-solid', data.on);
+                icon.classList.toggle('fa-regular', !data.on);
+
+                if (kind === 'like') {
+                    btn.querySelector('[data-react-count]').textContent = data.likes;
+                    btn.title = data.on ? 'Unlike' : 'Like';
+                    btn.setAttribute('aria-label', btn.title + ' ' + title);
+                } else {
+                    btn.title = data.on ? 'Remove from saved' : 'Save';
+                    btn.setAttribute('aria-label', btn.title + ' ' + title);
+                }
+
+                if (data.on) {
+                    btn.classList.remove('is-popping');
+                    void btn.offsetWidth; // restart the pop animation
+                    btn.classList.add('is-popping');
+                }
+            } catch (err) {
+                form.submit(); // network trouble: fall back to a normal post
+            } finally {
+                btn.disabled = false;
+            }
+        });
     });
 })();
 
@@ -252,4 +310,60 @@
             }, DELAY);
         });
     }
+})();
+
+/* Save (bookmark) as a guest: a warning that saving needs an account, with Sign in / Create account.
+   Without JavaScript the bookmark is a plain link to the sign-in page. */
+(function () {
+    'use strict';
+
+    const dialog = document.getElementById('libSaveSignin');
+    if (!dialog) return;
+
+    const titleEl = dialog.querySelector('[data-save-title]');
+    const go = dialog.querySelector('[data-save-go]');
+    let opener = null;
+
+    document.querySelectorAll('[data-save-signin]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            opener = link;
+            titleEl.textContent = link.dataset.title || 'this material';
+            dialog.showModal();
+            if (go) go.focus();
+        });
+    });
+
+    dialog.querySelectorAll('[data-save-close]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { if (opener) opener.focus(); });
+})();
+
+/* My submissions: All / In review / Published / Returned tabs (filters the cards on the page). */
+(function () {
+    'use strict';
+
+    const tabs = document.querySelector('[data-sub-tabs]');
+    if (!tabs) return;
+
+    const cards = document.querySelectorAll('[data-sub-state]');
+    const empty = document.querySelector('[data-sub-empty]');
+
+    tabs.querySelectorAll('[data-sub-filter]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            const filter = tab.dataset.subFilter;
+            tabs.querySelectorAll('[data-sub-filter]').forEach((t) => {
+                t.classList.toggle('is-active', t === tab);
+                t.setAttribute('aria-pressed', String(t === tab));
+            });
+
+            let shown = 0;
+            cards.forEach((card) => {
+                const show = filter === 'all' || card.dataset.subState === filter;
+                card.hidden = !show;
+                if (show) shown++;
+            });
+            if (empty) empty.hidden = shown > 0;
+        });
+    });
 })();

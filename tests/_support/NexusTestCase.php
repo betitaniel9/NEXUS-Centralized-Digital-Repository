@@ -13,7 +13,7 @@ use Config\Services;
  * Base class for NEXUS tests.
  *
  * Before every test the test database is emptied and the fixed data is put back:
- * the 7 roles, the 8 library sections and the 4 year levels.
+ * the roles, the 8 library sections and the 4 year levels.
  * Helpers create users, subjects and materials, and sign in as any role.
  */
 abstract class NexusTestCase extends CIUnitTestCase
@@ -26,19 +26,20 @@ abstract class NexusTestCase extends CIUnitTestCase
 
     public const ROLES = [
         1 => 'Admin',
-        2 => 'Repository Manager',
         3 => 'President',
         4 => 'Vice-President',
         5 => 'Secretary',
         6 => 'Technical Committee',
         7 => 'Student',
+        8 => 'Advisor',
+        9 => 'Contributor',
     ];
 
     /** Every council role (all of them may open the SC pages). */
-    public const COUNCIL_ROLES = ['Admin', 'Repository Manager', 'President', 'Vice-President', 'Secretary', 'Technical Committee'];
+    public const COUNCIL_ROLES = ['Admin', 'Advisor', 'President', 'Vice-President', 'Secretary', 'Technical Committee'];
 
     private const TABLES = [
-        'activity_logs', 'approvals', 'submissions', 'materials', 'folders',
+        'material_guest_likes', 'semester_tasks', 'semester_reviews', 'material_likes', 'material_bookmarks', 'activity_logs', 'approvals', 'submissions', 'materials', 'folders',
         'user_roles', 'users', 'subjects', 'year_levels', 'categories', 'roles',
     ];
 

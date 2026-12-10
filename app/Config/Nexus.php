@@ -10,13 +10,23 @@ use CodeIgniter\Config\BaseConfig;
  */
 class Nexus extends BaseConfig
 {
-    /**
-     * Students send notes from the library's "Share your notes" form without signing in.
-     * Only school G Suite addresses ending with this are accepted.
-     */
+    /** School G Suite addresses end with this (the only accounts that may sign up). */
     public string $schoolEmailDomain = '@g.batstate-u.edu.ph';
 
-    /** How many notes one visitor (IP address) may send per hour, to stop spam. */
+    /**
+     * LibreOffice's soffice program, used to preview Word / PowerPoint / Excel files as PDFs.
+     * Leave empty to look in the usual install folders (e.g. C:\Program Files\LibreOffice\program\soffice.exe).
+     * Without LibreOffice, .docx / .pptx are drawn in the browser instead and older .doc / .ppt can only be downloaded.
+     */
+    public string $officeConverter = '';
+
+    /**
+     * Semester review → "Fix link": open the new download link first and refuse it if it fails
+     * (HTTP error, timeout). Turn off where the server has no internet access (and in tests).
+     */
+    public bool $verifyLinks = true;
+
+    /** How many notes one student account may share per hour, to stop spam. */
     public int $sharesPerHour = 5;
 
     /**

@@ -1180,8 +1180,8 @@ html.intro-active .card-float {
 .qc-line {
     position: absolute;
     top: calc(var(--pad-y) + var(--node) / 2 - 2px);
-    left:  calc(var(--pad-x) + (100% - 2 * var(--pad-x)) / 10);
-    right: calc(var(--pad-x) + (100% - 2 * var(--pad-x)) / 10);
+    left:  calc(var(--pad-x) + (100% - 2 * var(--pad-x)) / 8);
+    right: calc(var(--pad-x) + (100% - 2 * var(--pad-x)) / 8);
     height: 4px;
     border-radius: 2px;
     background: #e3e9ee;
@@ -1198,7 +1198,7 @@ html.intro-active .card-float {
 .qc-steps {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     margin: 0;
 }
 
@@ -1256,7 +1256,7 @@ html.intro-active .card-float {
 /* Each stage lights up as the line reaches it, then PUBLISHED is stamped */
 .qc-animate .qc-line-fill {
     transform: scaleX(0);
-    transition: transform 2s cubic-bezier(0.45, 0, 0.55, 1) 0.3s;
+    transition: transform 1.5s cubic-bezier(0.45, 0, 0.55, 1) 0.3s;
 }
 
 .qc-animate .qc-node {

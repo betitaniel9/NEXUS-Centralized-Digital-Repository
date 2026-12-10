@@ -40,19 +40,33 @@ final class RolesAndStagesTest extends CIUnitTestCase
 
     public function testStagesForEachOfficer(): void
     {
-        $this->assertSame(['Secretary'], array_keys(SubmissionModel::stagesFor(['Secretary'])));
-        $this->assertSame(['Vice-President'], array_keys(SubmissionModel::stagesFor(['Vice-President'])));
-        $this->assertSame(['President'], array_keys(SubmissionModel::stagesFor(['President'])));
+        // Secretary and Vice President share step 2; President and Advisor share step 3
+        $this->assertSame(['Pending Secretary'], array_keys(SubmissionModel::stagesFor(['Secretary'])));
+        $this->assertSame(['Pending Secretary'], array_keys(SubmissionModel::stagesFor(['Vice-President'])));
+        $this->assertSame(['Pending President'], array_keys(SubmissionModel::stagesFor(['President'])));
+        $this->assertSame(['Pending President'], array_keys(SubmissionModel::stagesFor(['Advisor'])));
     }
 
     public function testAdminMayActOnEveryStage(): void
     {
-        $this->assertSame(['Secretary', 'Vice-President', 'President'], array_keys(SubmissionModel::stagesFor(['Admin'])));
+        $this->assertSame(['Pending Secretary', 'Pending President'], array_keys(SubmissionModel::stagesFor(['Admin'])));
+    }
+
+    public function testActingRole(): void
+    {
+        $step2 = SubmissionModel::stageForStatus('Pending Secretary');
+        $step3 = SubmissionModel::stageForStatus('Pending President');
+
+        $this->assertSame('Vice-President', SubmissionModel::actingRole($step2, ['Student', 'Vice-President']));
+        $this->assertSame('Advisor', SubmissionModel::actingRole($step3, ['Advisor']));
+        $this->assertSame('Secretary', SubmissionModel::actingRole($step2, ['Admin']));
+        $this->assertSame('President', SubmissionModel::actingRole($step3, ['Admin']));
+        $this->assertNull(SubmissionModel::actingRole($step3, ['Secretary']));
     }
 
     public function testRolesWithoutAnApprovalStage(): void
     {
-        foreach (['Technical Committee', 'Repository Manager', 'Student'] as $role) {
+        foreach (['Technical Committee', 'Student'] as $role) {
             $this->assertSame([], SubmissionModel::stagesFor([$role]), $role);
         }
     }
@@ -66,14 +80,15 @@ final class RolesAndStagesTest extends CIUnitTestCase
             $path[] = $status;
         }
 
-        $this->assertSame(['Pending Secretary', 'Pending Vice President', 'Pending President', 'Published'], $path);
+        $this->assertSame(['Pending Secretary', 'Pending President', 'Published'], $path);
     }
 
     public function testStageForStatusOutsideTheChain(): void
     {
-        foreach (['Pending Review', 'Published', 'Revision Required', 'Approved', 'nonsense'] as $status) {
+        // 'Pending Vice President' belongs to the old 4-step flow and is no longer a stage
+        foreach (['Pending Review', 'Pending Vice President', 'Published', 'Revision Required', 'Approved', 'nonsense'] as $status) {
             $this->assertNull(SubmissionModel::stageForStatus($status), $status);
         }
-        $this->assertSame('Vice-President', SubmissionModel::stageForStatus('Pending Vice President')['role']);
+        $this->assertSame('Pending President', SubmissionModel::stageForStatus('Pending President')['status']);
     }
 }

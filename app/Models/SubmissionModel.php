@@ -11,10 +11,15 @@ use CodeIgniter\Model;
  *
  *   Student sends notes (library form) → Pending Review → Committee accepts →
  *   Committee uploads ─────────────────────────────────────────────────────→ Pending Secretary
- *   → Pending Vice President → Pending President → Published
+ *   → Pending President → Published
+ *
+ *   Pending Secretary = waiting for the Secretary OR the Vice President (either one approves it)
+ *   Pending President = waiting for the President OR the Advisor (either one publishes it)
  *
  * Any officer can return a file instead (status 'Revision Required' + remarks).
- * Every decision is kept as a row in `approvals`; the student library only shows 'Published' files.
+ * Every decision is kept as a row in `approvals` (approval_stage = who actually decided);
+ * the student library only shows 'Published' files.
+ * 'Pending Vice President' is no longer used (see app/Database/advisor_and_two_step_approval.sql).
  */
 class SubmissionModel extends Model
 {
@@ -25,24 +30,25 @@ class SubmissionModel extends Model
     protected $useTimestamps = false;
 
     /**
-     * The officer stages, keyed by roles.role_name.
-     * status    = submissions.submission_status while waiting for this officer
-     * stage     = approvals.approval_stage value
-     * next      = status after this officer approves
+     * The officer stages, keyed by submissions.submission_status while waiting there.
+     * label     = who it is waiting for (shown on the Approval page)
+     * roles     = roles.role_name that may act here => approvals.approval_stage recorded for them
+     *             (any ONE of them approving moves it on)
+     * next      = status after it is approved here
      * nextLabel = shown on the Approval page ("Sent to …")
      */
     public const STAGES = [
-        'Secretary' => [
-            'status' => 'Pending Secretary', 'stage' => 'Secretary',
-            'next' => 'Pending Vice President', 'nextLabel' => 'Vice President',
+        'Pending Secretary' => [
+            'label'     => 'Secretary / Vice President',
+            'roles'     => ['Secretary' => 'Secretary', 'Vice-President' => 'Vice President'],
+            'next'      => 'Pending President',
+            'nextLabel' => 'President or Advisor',
         ],
-        'Vice-President' => [
-            'status' => 'Pending Vice President', 'stage' => 'Vice President',
-            'next' => 'Pending President', 'nextLabel' => 'President',
-        ],
-        'President' => [
-            'status' => 'Pending President', 'stage' => 'President',
-            'next' => 'Published', 'nextLabel' => 'the student library',
+        'Pending President' => [
+            'label'     => 'President / Advisor',
+            'roles'     => ['President' => 'President', 'Advisor' => 'Advisor'],
+            'next'      => 'Published',
+            'nextLabel' => 'the student library',
         ],
     ];
 
@@ -50,27 +56,41 @@ class SubmissionModel extends Model
      * Stages this user may act on. Admin may act on all of them.
      *
      * @param list<string> $roles
-     * @return array<string, array> role name => STAGES entry
+     * @return array<string, array> status => STAGES entry (+ 'status')
      */
     public static function stagesFor(array $roles): array
     {
-        if (in_array('Admin', $roles, true)) {
-            return self::STAGES;
-        }
-
-        return array_intersect_key(self::STAGES, array_flip($roles));
-    }
-
-    /** STAGES entry whose 'status' matches, plus its role name under 'role'. */
-    public static function stageForStatus(string $status): ?array
-    {
-        foreach (self::STAGES as $role => $s) {
-            if ($s['status'] === $status) {
-                return $s + ['role' => $role];
+        $isAdmin = in_array('Admin', $roles, true);
+        $mine    = [];
+        foreach (self::STAGES as $status => $s) {
+            if ($isAdmin || array_intersect_key($s['roles'], array_flip($roles)) !== []) {
+                $mine[$status] = $s + ['status' => $status];
             }
         }
 
-        return null;
+        return $mine;
+    }
+
+    /** STAGES entry for a status (+ 'status'), or null when it is not an officer stage. */
+    public static function stageForStatus(string $status): ?array
+    {
+        return isset(self::STAGES[$status]) ? self::STAGES[$status] + ['status' => $status] : null;
+    }
+
+    /**
+     * The role a user acts as at a stage: their own matching role, or (Admin) the stage's first role.
+     *
+     * @param list<string> $roles
+     */
+    public static function actingRole(array $stage, array $roles): ?string
+    {
+        foreach (array_keys($stage['roles']) as $role) {
+            if (in_array($role, $roles, true)) {
+                return $role;
+            }
+        }
+
+        return in_array('Admin', $roles, true) ? array_key_first($stage['roles']) : null;
     }
 
     private function roleId(string $roleName): int
@@ -92,40 +112,43 @@ class SubmissionModel extends Model
         ]);
     }
 
-    // ---------------------------------------------------------------- Student submission (no account needed)
+    // ---------------------------------------------------------------- Contributor submission (signed-in students)
 
     /** Statuses of student submissions waiting for the Technical Committee (Review page). */
     public const REVIEW_STATUSES = ['Pending Review', 'Under Technical Review'];
 
     /**
-     * Saves notes sent from the library's "Share your notes" form. Students do not sign in, but the schema
-     * needs a users row for submitted_by / uploaded_by, so the school email is looked up and, if it is new,
-     * a Student record is created for it with an unusable random password (it cannot be used to log in).
+     * The steps a contributor sees on "My submissions", in order.
+     * key => [label, statuses that mean the file is waiting at this step]
+     */
+    public const TRACK_STEPS = [
+        'review'    => ['Committee review',    self::REVIEW_STATUSES],
+        'officer'   => ['Secretary / VP',      ['Pending Secretary', 'Pending Vice President']],
+        'final'     => ['President / Advisor', ['Pending President', 'Approved']],
+        'published' => ['Published',           ['Published']],
+    ];
+
+    /** approvals.approval_stage → TRACK_STEPS key (to show where a returned file was stopped). */
+    private const STAGE_STEP = [
+        'Technical Committee' => 'review',
+        'Secretary'           => 'officer',
+        'Vice President'      => 'officer',
+        'President'           => 'final',
+        'Advisor'             => 'final',
+    ];
+
+    /**
+     * Saves notes shared by a signed-in student from the library's "Share your notes" form.
+     * It goes to the Technical Committee's Review page ('Pending Review'), and the sender
+     * becomes a Contributor (their 'Student' role is replaced).
      *
      * @param array $material materials columns (title, category_id, year_level_id, subject_id, file_*)
      * @return int|false New submission_id
      */
-    public function createFromStudent(string $fullName, string $email, array $material, string $notes)
+    public function createFromContributor(int $userId, array $material, string $notes)
     {
         $db = $this->db;
         $db->transStart();
-
-        $user = $db->table('users')->select('user_id')->where('email', $email)->get()->getRowArray();
-        if ($user === null) {
-            $parts = preg_split('/\s+/', trim($fullName));
-            $last  = count($parts) > 1 ? array_pop($parts) : '';
-
-            $db->table('users')->insert([
-                'first_name' => mb_substr(implode(' ', $parts), 0, 255),
-                'Last_name'  => mb_substr($last, 0, 255),
-                'email'      => $email,
-                'password'   => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
-            ]);
-            $userId = (int) $db->insertID();
-            $db->table('user_roles')->insert(['user_id' => $userId, 'role_id' => UserModel::STUDENT_ROLE_ID]);
-        } else {
-            $userId = (int) $user['user_id'];
-        }
 
         $db->table('materials')->insert($material + ['uploaded_by' => $userId]);
         $materialId = (int) $db->insertID();
@@ -134,16 +157,62 @@ class SubmissionModel extends Model
             'material_id'       => $materialId,
             'submitted_by'      => $userId,
             'submission_status' => 'Pending Review',
-            'submission_notes'  => mb_substr('Sent by ' . $fullName . ' <' . $email . '> from the library.'
-                . ($notes !== '' ? "\n\n" . $notes : ''), 0, 65535),
+            'submission_notes'  => $notes !== '' ? mb_substr($notes, 0, 65535) : null,
         ]);
         $submissionId = (int) $db->insertID();
 
-        $this->log($userId, 'material_submitted', $fullName . ' sent "' . $material['title'] . '" for review.', 'submission', $submissionId);
+        (new UserModel())->makeContributor($userId);
+
+        $this->log($userId, 'material_submitted', 'Shared "' . $material['title'] . '" for review.', 'submission', $submissionId);
 
         $db->transComplete();
 
         return $db->transStatus() ? $submissionId : false;
+    }
+
+    /**
+     * A contributor's own submissions, newest first, with where each one is in the approval flow.
+     * 'step'         = TRACK_STEPS key it is at (for a returned file: the step that returned it)
+     * 'returned'     = true when it was sent back (rejection_reason holds the remarks)
+     * 'returnedBy'   = approvals.approval_stage that returned it, e.g. 'Secretary'
+     * 'publishedAt'  = when it was published (last approval), if it was
+     *
+     * @return list<array>
+     */
+    public function forContributor(int $userId): array
+    {
+        $rows = $this->withDetails()
+            ->select('sb.submission_notes,
+                      (SELECT a.approval_stage FROM approvals a WHERE a.submission_id = sb.submission_id
+                       ORDER BY a.reviewed_at DESC, a.approval_id DESC LIMIT 1) AS last_stage,
+                      (SELECT MAX(a.reviewed_at) FROM approvals a WHERE a.submission_id = sb.submission_id) AS last_decision_at', false)
+            ->where('sb.submitted_by', $userId)
+            ->orderBy('sb.submitted_at', 'DESC')
+            ->orderBy('sb.submission_id', 'DESC')
+            ->get()->getResultArray();
+
+        return array_map(static function (array $r): array {
+            $status   = $r['submission_status'];
+            $returned = in_array($status, ['Revision Required', 'Rejected'], true);
+            $step     = 'review';
+
+            if ($returned) {
+                $step = self::STAGE_STEP[$r['last_stage'] ?? ''] ?? 'review';
+            } else {
+                foreach (self::TRACK_STEPS as $key => [, $statuses]) {
+                    if (in_array($status, $statuses, true)) {
+                        $step = $key;
+                    }
+                }
+            }
+
+            return $r + [
+                'step'        => $step,
+                'returned'    => $returned,
+                'returnedBy'  => $returned ? ($r['last_stage'] ?? null) : null,
+                'publishedAt' => $status === 'Published' ? $r['last_decision_at'] : null,
+            ];
+        }, $rows);
     }
 
     /**
@@ -235,7 +304,7 @@ class SubmissionModel extends Model
                       TIMESTAMPDIFF(DAY, sb.submitted_at, NOW()) AS submitted_days,
                       m.material_id, m.title, m.file_name, m.file_path, m.file_type, m.file_size,
                       c.category_id, c.category_name, y.year_level_name, s.subject_name,
-                      u.first_name, u.Last_name')
+                      u.first_name, u.Last_name, u.email AS submitter_email')
             ->join('materials m', 'm.material_id = sb.material_id')
             ->join('categories c', 'c.category_id = m.category_id')
             ->join('year_levels y', 'y.year_level_id = m.year_level_id', 'left')
@@ -337,12 +406,14 @@ class SubmissionModel extends Model
      */
     public function decide(array $submission, string $roleName, string $decision, string $remarks, int $userId)
     {
-        $stage = self::STAGES[$roleName] ?? null;
-        if ($stage === null || $submission['submission_status'] !== $stage['status']) {
+        // $roleName must be one of the roles allowed at the submission's current stage
+        $status = $submission['submission_status'];
+        $stage  = self::STAGES[$status] ?? null;
+        if ($stage === null || ! isset($stage['roles'][$roleName])) {
             return false;
         }
 
-        return $this->move($submission, [$stage['status']], $roleName, $stage['stage'],
+        return $this->move($submission, [$status], $roleName, $stage['roles'][$roleName],
             $decision === 'Approved' ? $stage['next'] : 'Revision Required', $decision, $remarks, $userId);
     }
 
@@ -437,7 +508,9 @@ class SubmissionModel extends Model
         $b = $this->db->table('materials m')
             ->select("m.material_id, m.title, m.file_name, m.file_path, m.file_type, m.file_size, m.created_at,
                       m.category_id, c.category_name, m.year_level_id, y.year_level_name, s.subject_name, m.uploaded_by,
-                      COALESCE(ls.submission_status, 'Published') AS status, ls.rejection_reason", false)
+                      m.archived_at, ls.submitted_at AS last_submitted_at,
+                      CASE WHEN m.archived_at IS NOT NULL THEN 'Archived'
+                           ELSE COALESCE(ls.submission_status, 'Published') END AS status, ls.rejection_reason", false)
             ->join('categories c', 'c.category_id = m.category_id')
             ->join('year_levels y', 'y.year_level_id = m.year_level_id', 'left')
             ->join('subjects s', 's.subject_id = m.subject_id', 'left')
@@ -452,11 +525,15 @@ class SubmissionModel extends Model
         if (ctype_digit((string) ($filters['year_level'] ?? ''))) {
             $b->where('m.year_level_id', (int) $filters['year_level']);
         }
+        if (($filters['file_type'] ?? '') !== '') {
+            $b->where('m.file_type', strtolower($filters['file_type']));
+        }
 
         $statusSql = "COALESCE(ls.submission_status, 'Published')";
         match ($filters['status'] ?? '') {
-            'active'   => $b->where("{$statusSql} = 'Published'", null, false),
-            'review'   => $b->whereIn('ls.submission_status', array_merge(self::REVIEW_STATUSES, array_column(self::STAGES, 'status'))),
+            'active'   => $b->where("{$statusSql} = 'Published'", null, false)->where('m.archived_at IS NULL'),
+            'archived' => $b->where('m.archived_at IS NOT NULL'),
+            'review'   => $b->whereIn('ls.submission_status', array_merge(self::REVIEW_STATUSES, array_keys(self::STAGES))),
             'returned' => $b->whereIn('ls.submission_status', ['Revision Required', 'Rejected']),
             default    => null,
         };

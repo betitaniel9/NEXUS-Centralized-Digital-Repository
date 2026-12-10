@@ -45,7 +45,8 @@ final class HelpersTest extends CIUnitTestCase
 
     public function testReviewPill(): void
     {
-        $this->assertSame('With Secretary', review_pill('Pending Secretary')['label']);
+        $this->assertSame('With Secretary / VP', review_pill('Pending Secretary')['label']);
+        $this->assertSame('With President / Advisor', review_pill('Pending President')['label']);
         $this->assertSame('Returned', review_pill('Revision Required')['label']);
         $this->assertSame('Published', review_pill('Published')['label']);
         $this->assertSame('Weird', review_pill('Weird')['label']);

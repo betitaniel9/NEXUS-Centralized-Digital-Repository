@@ -38,7 +38,7 @@
 <?php if (! $canReview): ?>
     <div class="sc-card empty-panel">
         <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
-        <p>Approvals are done by the Secretary, Vice President and President.</p>
+        <p>Approvals are done by the Secretary or Vice President, then the President or Advisor.</p>
     </div>
 <?php elseif ($files === []): ?>
     <div class="sc-card empty-panel">
@@ -56,24 +56,32 @@
                 'returnUrl'  => $f['returnUrl'],
             ];
         ?>
+            <?php $icon = file_icon($f['fileType']); ?>
             <article class="sc-card file-card">
-                <div class="file-preview">
+                <div class="file-preview" data-kind="<?= $icon['kind'] ?>">
                     <span class="file-type"><?= esc($f['fileType']) ?></span>
                     <?php if ($showStage): ?>
                         <span class="pill pill-soft-amber file-stage"><?= esc($f['stage']) ?></span>
                     <?php endif; ?>
-                    <i class="fa-regular <?= $f['fileType'] === 'LINK' ? 'fa-link' : 'fa-file' ?>" aria-hidden="true"></i>
+                    <i class="<?= $icon['class'] ?>" aria-hidden="true"></i>
                 </div>
                 <div class="file-info">
                     <h3><?= esc($f['title']) ?></h3>
                     <p><?= esc($f['repository']) ?> · <?= esc($f['yearLevel']) ?> · <?= esc($f['subject']) ?></p>
                     <p>Uploaded by <?= esc($f['uploader']) ?> · <?= short_date($f['submittedAt']) ?></p>
                     <p class="<?= $f['waitingDays'] > 5 ? 'text-late' : '' ?>">Waiting <?= days_label($f['waitingDays']) ?><?= $f['fileSize'] ? ' · ' . format_bytes($f['fileSize']) : '' ?></p>
+                    <?php if ($f['fileMissing']): ?>
+                        <p class="file-missing"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> File missing on the server. Return it so the committee can upload it again.</p>
+                    <?php endif; ?>
                 </div>
                 <div class="file-actions approval-actions">
-                    <a href="<?= esc($f['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-sm approval-view" target="_blank" rel="noopener">
-                        View File<span class="visually-hidden"> <?= esc($f['title']) ?> (new tab)</span>
-                    </a>
+                    <?php if ($f['fileMissing']): ?>
+                        <span class="sc-btn sc-btn-outline sc-btn-sm approval-view" aria-disabled="true">File missing</span>
+                    <?php else: ?>
+                        <a href="<?= esc($f['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-sm approval-view" target="_blank" rel="noopener">
+                            View File<span class="visually-hidden"> <?= esc($f['title']) ?> (new tab)</span>
+                        </a>
+                    <?php endif; ?>
                     <button type="button" class="sc-btn sc-btn-danger-outline sc-btn-sm" data-approval-open="returnModal"
                             data-payload="<?= esc(json_encode($payload), 'attr') ?>">Return</button>
                     <button type="button" class="sc-btn sc-btn-sm" data-approval-open="approveModal"

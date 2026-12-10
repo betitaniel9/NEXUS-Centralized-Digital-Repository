@@ -32,7 +32,7 @@ $plusNote = fn ($n, string $suffix, string $empty) => $n === null ? $empty : '+'
             <?= partial('partials/stat_card', [
                 'label' => 'Pending Approval', 'icon' => 'fa-clock',
                 'value' => stat_value($stats['pendingApproval']),
-                'note'  => 'With Secretary, VP or President',
+                'note'  => 'With Secretary / VP or President / Advisor',
             ]) ?>
             <?= partial('partials/stat_card', [
                 'label' => 'Student Contributors', 'icon' => 'fa-user',

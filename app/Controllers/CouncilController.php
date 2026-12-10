@@ -38,9 +38,10 @@ abstract class CouncilController extends BaseController
             'pageDesc'  => $pageDesc,
             'roleName'  => session()->get('council_role') ?? 'Student Council',
             'firstName' => session()->get('first_name'),
-            // Committee sidebar footer, e.g. '1st semester · AY 2026–2027'.
-            // TODO(db): the schema has no semester / academic-year table yet.
-            'workspaceTerm' => null,
+            // The Advisor (user manager) gets the "Users" page in the sidebar
+            'canManageUsers' => \App\Models\UserModel::canManageUsers(session()->get('roles') ?? []),
+            // Committee sidebar footer, e.g. '1st semester · AY 2026–2027' (worked out from the date)
+            'workspaceTerm' => \App\Libraries\SemesterReview::term()['label'],
         ]);
     }
 }

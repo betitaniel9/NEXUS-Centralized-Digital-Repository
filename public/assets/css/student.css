@@ -822,8 +822,8 @@ body.lib {
     gap: 16px;
     padding: 10px 16px;
 }
-.files.is-list .file { grid-template-columns: 36px minmax(0, 1fr) 150px 100px 120px; }
-.files.is-list .files-head { grid-template-columns: minmax(0, 1fr) 150px 100px 120px; }
+.files.is-list .file { grid-template-columns: 36px minmax(0, 1fr) 150px 100px 230px; }
+.files.is-list .files-head { grid-template-columns: minmax(0, 1fr) 150px 100px 230px; }
 
 .files.is-list .files-head {
     padding-top: 9px;
@@ -924,8 +924,8 @@ body.lib {
 }
 
 @media (max-width: 1100px) {
-    .files.is-list .file { grid-template-columns: 36px minmax(0, 1fr) 90px 120px; }
-    .files.is-list .files-head { grid-template-columns: minmax(0, 1fr) 90px 120px; }
+    .files.is-list .file { grid-template-columns: 36px minmax(0, 1fr) 90px 230px; }
+    .files.is-list .files-head { grid-template-columns: minmax(0, 1fr) 90px 230px; }
     .files.is-list .file-type,
     .files.is-list .files-head span:nth-child(2) { display: none; }
 
@@ -1121,8 +1121,8 @@ body.lib[data-tint] {
 .lib-side-brand:hover img { transform: scale(1.04); }
 
 .lib-side-item { padding: 10px 12px; border-radius: 12px; }
-.lib-side-item i { transition: transform .2s var(--ease-out), color .2s; }
-.lib-side-item:hover i { transform: translateX(2px); color: #fff; }
+.lib-side-item i { transition: color .2s; }
+.lib-side-item:hover i { color: #fff; }
 .lib-side-item.active {
     background: rgba(255, 255, 255, 0.12);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
@@ -1402,14 +1402,13 @@ body.lib[data-tint] {
 /* ---- Entrance: cards rise in one after another ---- */
 @keyframes lib-rise {
     from { opacity: 0; transform: translateY(14px); }
-    to   { opacity: 1; transform: none; }
 }
 .cat-grid > li,
 .latest-item,
 .home-aside > *,
 .folder-grid > li {
-    animation: lib-rise .6s var(--ease-out) both;
-    animation-delay: calc(var(--i, 0) * 55ms + 80ms);
+    animation: lib-rise .25s var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 15ms);
 }
 .home-aside > :nth-child(2) { --i: 2; }
 .home-aside > :nth-child(3) { --i: 4; }
@@ -1596,7 +1595,7 @@ html.wipe-in .home-hero,
 html.wipe-in .home-section,
 html.wipe-in .home-split,
 html.wipe-in .lib-page {
-    animation: lib-settle 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+    animation: lib-settle 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
 }
 html.vt-wipe .home-section,
 html.vt-wipe .home-split, html.wipe-in .home-section,
@@ -1605,7 +1604,6 @@ html.vt-wipe .lib-page, html.wipe-in .lib-page { animation-delay: 0.25s; }
 
 @keyframes lib-settle {
     from { opacity: 0; transform: translateY(12px) scale(0.98); }
-    to   { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1619,7 +1617,7 @@ html.vt-wipe .lib-page, html.wipe-in .lib-page { animation-delay: 0.25s; }
 /* ---------------------------------------------------------
    Library intro: plays when a student enters the library (html.lib-intro, set by the <head> script
    in student_layout.php). Moving between library pages doesn't replay it.
-     1. sidebar: logo pops in, the section links slide in one by one, the share card rises
+     1. sidebar: logo pops in (the links themselves stay still so they always take the first click)
      2. top bar: search and buttons drop in
      3. home hero: card rises, then eyebrow, heading (with a shimmer), text, pills, the handwritten
         "Learn · Share · Grow" writes itself on, stat chips rise and count up (student.js)
@@ -1644,43 +1642,33 @@ html.vt-wipe .lib-page, html.wipe-in .lib-page { animation-delay: 0.25s; }
 
 /* 1. Sidebar */
 html.lib-intro .lib-side-brand img { animation: lib-in-pop .6s var(--ease-out) .05s backwards; } /* backwards: hover zoom still works after */
-html.lib-intro .lib-side-item { animation: lib-in-left .5s var(--ease-out) both; animation-delay: calc(var(--n, 0) * 45ms + 150ms); }
-html.lib-intro .lib-side-item:nth-child(1) { --n: 0; }
-html.lib-intro .lib-side-item:nth-child(2) { --n: 1; }
-html.lib-intro .lib-side-item:nth-child(3) { --n: 2; }
-html.lib-intro .lib-side-item:nth-child(4) { --n: 3; }
-html.lib-intro .lib-side-item:nth-child(5) { --n: 4; }
-html.lib-intro .lib-side-item:nth-child(6) { --n: 5; }
-html.lib-intro .lib-side-item:nth-child(7) { --n: 6; }
-html.lib-intro .lib-side-item:nth-child(8) { --n: 7; }
-html.lib-intro .lib-side-item:nth-child(n+9) { --n: 8; }
-html.lib-intro .lib-side-share { animation: lib-in-up .6s var(--ease-out) .6s both; }
-html.lib-intro .lib-side-waves { animation: lib-in-up 1s var(--ease-out) .2s both; }
+/* The section links and the share card don't animate: they must take the very first click. */
+html.lib-intro .lib-side-waves { animation: lib-in-up 1s var(--ease-out) .2s backwards; }
 
 /* 2. Top bar */
-html.lib-intro .lib-search { animation: lib-in-down .55s var(--ease-out) .2s both; }
-html.lib-intro .lib-top-end > * { animation: lib-in-down .5s var(--ease-out) both; }
+html.lib-intro .lib-search { animation: lib-in-down .55s var(--ease-out) .2s backwards; }
+html.lib-intro .lib-top-end > * { animation: lib-in-down .5s var(--ease-out) backwards; }
 html.lib-intro .lib-top-end > :nth-child(1) { animation-delay: .3s; }
 html.lib-intro .lib-top-end > :nth-child(2) { animation-delay: .36s; }
 html.lib-intro .lib-top-end > :nth-child(3) { animation-delay: .42s; }
 
 /* 3. Home hero (the circle from the landing page already brings the card in: then only its contents animate) */
-html.lib-intro:not(.vt-wipe):not(.wipe-in) .home-hero { animation: lib-in-card .7s var(--ease-out) .1s both; }
-html.lib-intro .home-eyebrow { animation: lib-in-down .5s var(--ease-out) .35s both; }
-html.lib-intro .home-hero h1 { animation: lib-in-blur .7s var(--ease-out) .45s both; }
+html.lib-intro:not(.vt-wipe):not(.wipe-in) .home-hero { animation: lib-in-card .7s var(--ease-out) .1s backwards; }
+html.lib-intro .home-eyebrow { animation: lib-in-down .5s var(--ease-out) .35s backwards; }
+html.lib-intro .home-hero h1 { animation: lib-in-blur .7s var(--ease-out) .45s backwards; }
 html.lib-intro .home-hero h1 span {
     background-size: 220% 100%;
     background-image: linear-gradient(90deg, #a8e1f5, var(--mint) 30%, #fff 45%, var(--mint) 60%, #4fb3d9);
     animation: lib-shimmer 1.4s ease-in-out .8s both;
 }
-html.lib-intro .home-lead { animation: lib-in-up .6s var(--ease-out) .6s both; }
-html.lib-intro .home-pills li { animation: lib-in-pop .45s var(--ease-out) both; }
+html.lib-intro .home-lead { animation: lib-in-up .6s var(--ease-out) .6s backwards; }
+html.lib-intro .home-pills li { animation: lib-in-pop .45s var(--ease-out) backwards; }
 html.lib-intro .home-pills li:nth-child(1) { animation-delay: .72s; }
 html.lib-intro .home-pills li:nth-child(2) { animation-delay: .8s; }
 html.lib-intro .home-pills li:nth-child(3) { animation-delay: .88s; }
-html.lib-intro .home-tagline { animation: lib-write 1s cubic-bezier(0.65, 0, 0.35, 1) .9s both; }
-html.lib-intro .home-tagline::after { transform-origin: left; animation: lib-underline .5s var(--ease-out) 1.7s both; }
-html.lib-intro .home-stat { animation: lib-in-up .55s var(--ease-out) both; }
+html.lib-intro .home-tagline { animation: lib-write 1s cubic-bezier(0.65, 0, 0.35, 1) .9s backwards; }
+html.lib-intro .home-tagline::after { transform-origin: left; animation: lib-underline .5s var(--ease-out) 1.7s backwards; }
+html.lib-intro .home-stat { animation: lib-in-up .55s var(--ease-out) backwards; }
 html.lib-intro .home-stat:nth-child(1) { animation-delay: .85s; }
 html.lib-intro .home-stat:nth-child(2) { animation-delay: .93s; }
 html.lib-intro .home-stat:nth-child(3) { animation-delay: 1.01s; }
@@ -1691,12 +1679,12 @@ html.lib-intro .cat-front { animation: lib-peek .7s ease-in-out backwards; /* ba
 /* --i is set on the <li>; the flap reads it from there */
 html.lib-intro .home-split .latest-item { animation-delay: calc(var(--i, 0) * 55ms + 1.1s); }
 html.lib-intro .home-aside > * { animation-delay: 1.2s; }
-html.lib-intro .home-section-head h2 i { animation: lib-in-pop .5s var(--ease-out) 1s both; }
+html.lib-intro .home-section-head h2 i { animation: lib-in-pop .5s var(--ease-out) 1s backwards; }
 
 /* Other library pages entered directly (e.g. a shared folder link): banner text + folders */
-html.lib-intro:not(.vt-wipe):not(.wipe-in) .lib-banner { animation: lib-in-card .65s var(--ease-out) .1s both; }
-html.lib-intro .lib-head-text h1 { animation: lib-in-blur .6s var(--ease-out) .3s both; }
-html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s both; }
+html.lib-intro:not(.vt-wipe):not(.wipe-in) .lib-banner { animation: lib-in-card .65s var(--ease-out) .1s backwards; }
+html.lib-intro .lib-head-text h1 { animation: lib-in-blur .6s var(--ease-out) .3s backwards; }
+html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s backwards; }
 
 @media (max-width: 960px) {
     /* The sidebar is hidden off-screen on phones: no intro for it there */
@@ -1716,7 +1704,77 @@ html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s bot
     height: fit-content; /* a modal dialog is pinned top + bottom, so "auto" would stretch it */
     max-height: calc(100dvh - 32px);
 }
-.lib-form-modal form { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
+.lib-form-modal form,
+.lib-share-wrap { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
+
+/* Share dialog → Google Form: steps, rules, "coming soon" */
+.lib-share-modal { width: min(540px, calc(100vw - 32px)); }
+
+.lib-share-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.lib-share-steps li {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding: 8px 0;
+}
+.lib-share-steps li:not(:last-child)::after { /* line joining the numbers */
+    content: "";
+    position: absolute;
+    top: 40px;
+    bottom: -6px;
+    left: 15px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--line);
+}
+.lib-share-num {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 14px;
+}
+.lib-share-steps strong { display: block; font-size: 13.5px; }
+.lib-share-steps span:not(.lib-share-num) { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+.lib-share-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--bg);
+    font-size: 12px;
+    color: var(--muted);
+}
+.lib-share-rules p { margin: 0; }
+.lib-share-rules i { width: 16px; margin-right: 6px; color: var(--primary); text-align: center; }
+
+.lib-share-soon {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid #f3d9a4;
+    border-radius: 12px;
+    background: #fdf4e1;
+    color: #8a5a00;
+    font-size: 12.5px;
+}
+.lib-share-soon i { margin-right: 6px; }
+
+.lib-form-foot .lib-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; pointer-events: none; }
+.lib-form-foot .lib-btn i { font-size: .85em; margin-left: 2px; }
 
 .lib-form-icon {
     display: grid;
@@ -1813,3 +1871,390 @@ html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s bot
     .lib-form-modal { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
     .lib-form-foot .lib-btn { flex: 1; }
 }
+
+/* ============================================================
+   Accounts: sign in, "You" sidebar group, Contributor badge
+   ============================================================ */
+.lib-signin { height: 40px; }
+.lib-signin i { margin-right: 6px; }
+
+.lib-side-mine {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lib-side-heading {
+    margin: 0 0 4px;
+    padding: 0 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.lib-user-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 10px 2px !important;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+/* ============================================================
+   Like + Save buttons (student/_reactions.php)
+   ============================================================ */
+.lib-react { display: inline-flex; align-items: center; gap: 4px; }
+.lib-react form { display: contents; }
+
+.lib-react-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s, color .15s, transform .15s var(--ease-out);
+}
+.lib-react-btn:hover { background: var(--bg); color: var(--text); }
+.lib-react-btn:focus-visible { outline: 2px solid var(--primary-mid); outline-offset: 2px; }
+.lib-react-btn:active { transform: scale(.92); }
+.lib-react-btn[disabled] { opacity: .6; cursor: progress; }
+
+.lib-react-btn.is-like[aria-pressed="true"] { color: #d6336c; }
+.lib-react-btn.is-like[aria-pressed="true"]:hover { background: #fdebf1; }
+.lib-react-btn.is-save[aria-pressed="true"] { color: var(--primary-mid); }
+.lib-react-btn.is-save[aria-pressed="true"]:hover { background: var(--primary-soft); }
+
+.lib-react-btn.is-popping i { animation: lib-react-pop .35s var(--ease-out); }
+@keyframes lib-react-pop {
+    0%   { transform: scale(1); }
+    45%  { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
+/* ============================================================
+   My submissions: one card per shared file with a step tracker
+   ============================================================ */
+/* Filter tabs */
+.sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.sub-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.sub-tab:hover { color: var(--text); border-color: #c9d6de; }
+.sub-tab.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sub-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sub-tab-count {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+}
+.sub-tab.is-active .sub-tab-count { background: rgba(255, 255, 255, .18); color: #fff; }
+
+/* Cards */
+.subs { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+
+.sub {
+    --state: var(--accent);
+    position: relative;
+    overflow: hidden;
+    padding: 18px 20px 16px 24px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+/* Edge colour = where the file is */
+.sub::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--state);
+}
+.sub.is-published { --state: #1f7a5a; }
+.sub.is-returned  { --state: #b0402f; }
+
+.sub-head { display: flex; align-items: flex-start; gap: 14px; }
+.sub-badge { width: 44px; height: 44px; border-radius: 12px; font-size: 10.5px; }
+.sub-main { flex: 1; min-width: 0; }
+.sub-title { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+
+/* Section › Year › Subject */
+.sub-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.sub-where li {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.sub-where li:first-child { background: var(--f-bg, var(--bg)); color: var(--f, var(--muted)); }
+.sub-where li + li::before { content: none; }
+
+.sub-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.sub-date { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+.sub-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.sub-pill.is-review    { background: var(--accent-soft); color: var(--accent-ink); }
+.sub-pill.is-published { background: #e0f3ec; color: #1f7a5a; }
+.sub-pill.is-returned  { background: #fbe3df; color: #b0402f; }
+
+/* Progress */
+.sub-progress { margin: 16px 0 0; padding: 14px 14px 12px; border-radius: 12px; background: var(--bg); }
+.sub-progress-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.sub-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.sub-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+}
+.sub-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 13px;
+    left: calc(50% + 16px);
+    right: calc(-50% + 16px);
+    height: 3px;
+    border-radius: 2px;
+    background: #d5dee4;
+}
+.sub-step.is-done:not(:last-child)::after { background: #1f7a5a; }
+
+.sub-dot {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid #d5dee4;
+    background: #fff;
+    color: #fff;
+    font-size: 12px;
+}
+.sub-step.is-done     .sub-dot { background: #1f7a5a; border-color: #1f7a5a; }
+.sub-step.is-current  .sub-dot { background: var(--accent); border-color: var(--accent); color: var(--primary); box-shadow: 0 0 0 4px var(--accent-soft); }
+.sub-step.is-returned .sub-dot { background: #b0402f; border-color: #b0402f; box-shadow: 0 0 0 4px #fbe3df; }
+
+.sub-step-label { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+.sub-step.is-done .sub-step-label,
+.sub-step.is-current .sub-step-label { color: var(--text); }
+.sub-step.is-returned .sub-step-label { color: #b0402f; }
+
+/* Where it is now */
+.sub-callout {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+}
+.sub-callout > i { margin-top: 2px; }
+.sub-callout.is-review    { background: #fff8e8; color: #6b4a00; }
+.sub-callout.is-published { background: #e9f6f0; color: #18573f; }
+.sub-callout.is-returned  { background: #fdeeeb; color: #6e2a20; }
+.sub-status { margin: 0; font-weight: 600; }
+.sub-hint { margin: 2px 0 0; font-size: 12px; opacity: .85; }
+
+.sub-remarks {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    border-left: 3px solid #b0402f;
+    border-radius: 0 8px 8px 0;
+    background: rgba(255, 255, 255, .65);
+}
+.sub-remarks strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.sub-remarks p { margin: 2px 0 0; }
+
+.sub-note { display: flex; gap: 8px; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.sub-note i { margin-top: 2px; }
+.sub-note span { overflow-wrap: anywhere; }
+
+/* Footer: reach + actions */
+.sub-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.sub-foot > .sub-hint { margin: 0; color: var(--muted); }
+.sub-reach { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.sub-reach-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.sub-reach-item.is-likes { background: #fde7f0; color: #a3164d; }
+.sub-reach-item.is-saves { background: #e5f0fa; color: #1d5f99; }
+.sub-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.sub-actions .lib-btn i { margin-right: 6px; }
+
+.sub-empty {
+    padding: 28px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    color: var(--muted);
+    text-align: center;
+    font-size: 13px;
+}
+
+.lib-empty .lib-btn { margin-top: 6px; }
+
+@media (max-width: 640px) {
+    .sub { padding: 16px 16px 14px 20px; }
+    .sub-side { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
+    .sub-progress { padding: 12px 8px 10px; }
+    .sub-actions { margin-left: 0; width: 100%; }
+    .sub-actions .lib-btn { flex: 1; justify-content: center; }
+    .sub-head { flex-wrap: wrap; }
+    .sub-step-label { font-size: 10.5px; }
+    .lib-signin span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lib-react-btn.is-popping i { animation: none; }
+}
+
+/* "Sign in to save" warning (guests tapping the bookmark) */
+.lib-save-note {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid #f3d9a4;
+    border-radius: 12px;
+    background: #fff8e8;
+    color: #7a5200;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.lib-save-note i { margin-right: 6px; }
+
+/* My submissions: stat cards above the list */
+.sub-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.sub-stat {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+}
+.sub-stat-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--tone-bg, #eef3f6);
+    color: var(--tone, var(--primary));
+    font-size: 15px;
+}
+.sub-stat-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.sub-stat-value { margin: 2px 0 0; font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--primary); }
+.sub-stat-note {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.sub-stat.is-navy  { --tone: #0C3347; --tone-bg: #e7eef3; }
+.sub-stat.is-green { --tone: #1f7a45; --tone-bg: #e6f4ec; }
+.sub-stat.is-amber { --tone: #9a6200; --tone-bg: #fff3dc; }
+.sub-stat.is-red   { --tone: #b3261e; --tone-bg: #fdecea; }
+.sub-stat.is-pink  { --tone: #c2185b; --tone-bg: #fde7f0; }
+.sub-stat.is-blue  { --tone: #1d6fb8; --tone-bg: #e5f0fa; }
+
+/* Hover: the colour changes at once (no fade-in lag); the fade only runs when the pointer leaves.
+   Movement (lift) stays smooth. */
+.lib-side-item:hover,
+.lib-side-item:hover i,
+.sub-tab:hover {
+    transition: none;
+}
+.lib-btn:hover,
+.lib-react-btn:hover {
+    transition: transform .15s var(--ease-out);
+}
+
+/* Sidebar "Log out" (signed-in students and contributors): a form button styled like the other items */
+.lib-side-logout { margin: 0; }
+.lib .lib-side-logout .lib-side-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    text-align: left;
+    cursor: pointer;
+}
+.lib .lib-side-logout .lib-side-item:hover { background: rgba(224, 72, 72, 0.28); color: #fff; }

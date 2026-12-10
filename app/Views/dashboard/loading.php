@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Loading | NEXUS Student Council</title>
+    <?= view('partials/favicon') ?>
 
     <!-- If JavaScript is off, still move on to the dashboard -->
     <noscript><meta http-equiv="refresh" content="1;url=<?= base_url('dashboard') ?>"></noscript>

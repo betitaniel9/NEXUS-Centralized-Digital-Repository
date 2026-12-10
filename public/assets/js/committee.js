@@ -180,6 +180,31 @@
         let mode = 'none';
         let loadToken = 0;
         let pdfjsReady = null;
+        let mark = ''; // uploader's SR code, drawn faintly in the middle of each page
+
+        // PDF page: the code is drawn onto the canvas itself
+        function stampCanvas(canvas) {
+            if (!mark) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(-Math.PI / 6);
+            ctx.font = '700 ' + Math.round(Math.min(w, h) * 0.14) + 'px "Space Grotesk", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(12, 51, 71, 0.1)';
+            ctx.fillText(mark, 0, 0);
+            ctx.restore();
+        }
+
+        // Picture: sized from the figure each time it's drawn / zoomed
+        function fitImageMark() {
+            const fig = stage.querySelector('.viewer-figure');
+            const m = fig && fig.querySelector('.viewer-mark');
+            if (m) m.style.fontSize = Math.max(14, Math.min(fig.clientWidth, fig.clientHeight) * 0.14) + 'px';
+        }
 
         function loadPdfJs() {
             if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -232,13 +257,15 @@
                 viewport,
                 transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null,
             }).promise;
+            stampCanvas(canvas);
             stage.replaceChildren(canvas);
             setControls();
         }
 
         function renderImage() {
-            const img = stage.querySelector('img');
-            if (img) img.style.width = (zoom * 100) + '%';
+            const fig = stage.querySelector('.viewer-figure');
+            if (fig) fig.style.width = (zoom * 100) + '%';
+            fitImageMark();
             setControls();
         }
 
@@ -254,6 +281,7 @@
             pageNo = 1;
             zoom = 1;
             mode = 'none';
+            mark = typeof item.watermark === 'string' ? item.watermark : '';
             setControls();
 
             const url = item.fileUrl;
@@ -268,10 +296,32 @@
                 const img = document.createElement('img');
                 img.src = url;
                 img.alt = 'Preview of ' + (item.title || 'file');
-                img.className = 'viewer-page-img';
-                stage.replaceChildren(img);
+                img.addEventListener('load', fitImageMark);
+                const fig = document.createElement('div');
+                fig.className = 'viewer-figure';
+                fig.append(img);
+                if (mark) {
+                    const m = document.createElement('div');
+                    m.className = 'viewer-mark';
+                    m.setAttribute('aria-hidden', 'true');
+                    const span = document.createElement('span');
+                    span.textContent = mark;
+                    m.append(span);
+                    fig.append(m);
+                }
+                stage.replaceChildren(fig);
                 mode = 'image';
                 renderImage();
+                return;
+            }
+
+            // Word / PowerPoint / Excel / text: the viewer page draws them (inside a frame)
+            if (type !== 'pdf' && type !== 'link' && item.previewUrl) {
+                const frame = document.createElement('iframe');
+                frame.src = item.previewUrl + (item.previewUrl.includes('?') ? '&' : '?') + 'embed=1';
+                frame.title = 'Preview of ' + (item.title || 'file');
+                frame.className = 'viewer-frame';
+                stage.replaceChildren(frame);
                 return;
             }
 

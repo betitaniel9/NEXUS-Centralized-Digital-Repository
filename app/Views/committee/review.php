@@ -16,6 +16,8 @@ foreach ($queue as $i => $q) {
         'fileType'    => strtoupper($q['fileType']),
         'fileSize'    => format_bytes($q['fileSize'] ?? null),
         'fileUrl'     => $q['fileUrl'] ?? null,
+        'previewUrl'  => $q['previewUrl'] ?? null,
+        'watermark'   => $q['watermark'] ?? '',
         'acceptUrl'   => base_url('review/' . (int) $q['id'] . '/accept'),
         'returnUrl'   => base_url('review/' . (int) $q['id'] . '/return'),
     ];
@@ -32,7 +34,7 @@ $checkCount = count($checklist);
     <?= partial('partials/stat_card', [
         'label' => 'Accepted this week', 'icon' => 'fa-circle-check',
         'value' => stat_value($stats['acceptedWeek']),
-        'note'  => 'Sent to Secretary',
+        'note'  => 'Sent to Secretary / VP',
     ]) ?>
     <?= partial('partials/stat_card', [
         'label' => 'Returned this week', 'icon' => 'fa-rotate-left',
@@ -131,7 +133,7 @@ $checkCount = count($checklist);
             </div>
 
             <h3 class="panel-subhead">Review checklist</h3>
-            <p class="panel-sub">Verify every requirement before sending to the Secretary.</p>
+            <p class="panel-sub">Verify every requirement before sending it for approval.</p>
             <ul class="checklist">
                 <?php foreach ($checklist as $n => $item): ?>
                     <li>
@@ -145,12 +147,12 @@ $checkCount = count($checklist);
 
             <p class="note note-ok" data-r="allChecked" hidden>
                 <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
-                All <?= $checkCount ?> requirements verified. This file can be sent to the Secretary.
+                All <?= $checkCount ?> requirements verified. This file can be sent to the Secretary or Vice President.
             </p>
 
             <div class="review-actions">
                 <button type="button" class="sc-btn sc-btn-outline" data-action="return">Return to student</button>
-                <button type="button" class="sc-btn" data-action="accept" disabled>Accept and send to Secretary</button>
+                <button type="button" class="sc-btn" data-action="accept" disabled>Accept and send for approval</button>
             </div>
         </div>
     </section>
@@ -278,13 +280,13 @@ $checkCount = count($checklist);
         <div class="modal-body">
             <?= partial('committee/_file_chip') ?>
             <p class="note note-ok"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> All <?= $checkCount ?> review requirements are checked.</p>
-            <p>Accept this material and send it to the Secretary for the next approval step?</p>
+            <p>Accept this material and send it to the Secretary or Vice President for approval?</p>
             <p class="modal-hint">This does not publish the file to the student repository.</p>
         </div>
 
         <div class="modal-foot">
             <button type="button" class="sc-btn sc-btn-outline" data-modal-close>Cancel</button>
-            <button type="submit" class="sc-btn">Accept and send to Secretary</button>
+            <button type="submit" class="sc-btn">Accept and send for approval</button>
         </div>
     </form>
 </dialog>
@@ -306,7 +308,7 @@ $checkCount = count($checklist);
             </span>
             <?= partial('committee/_file_chip', ['chip' => $result]) ?>
             <?php if ($ok): ?>
-                <p><?= esc($result['title']) ?> was accepted and sent to the Secretary. It is now awaiting the next approval.</p>
+                <p><?= esc($result['title']) ?> was accepted and sent to the Secretary / Vice President. It is now awaiting the next approval.</p>
             <?php else: ?>
                 <p><?= esc($result['title']) ?> was returned to <?= esc($result['student']) ?> for corrections.</p>
                 <div class="note note-warn note-block">

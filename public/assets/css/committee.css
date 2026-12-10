@@ -41,14 +41,14 @@
 }
 
 .page-head-title {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     color: var(--navy);
 }
 
 .page-head-sub {
     margin-top: 2px !important;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
 }
 
@@ -71,10 +71,11 @@
 .note {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 10px;
+    padding: 11px 14px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-left-width: 4px;
+    border-radius: 8px;
     font-size: 12px;
     line-height: 1.4;
 }
@@ -86,12 +87,14 @@
 .note-warn {
     background: var(--soft-amber-bg);
     border-color: #f6d6a8;
+    border-left-color: var(--amber);
     color: #8a4b00;
 }
 
 .note-ok {
     background: var(--soft-green-bg);
     border-color: #c3e8cc;
+    border-left-color: var(--green);
     color: var(--soft-green);
 }
 
@@ -123,20 +126,24 @@
 }
 
 .sc-btn-danger:hover {
-    background: #ffffff;
-    color: var(--danger);
+    border-color: #8a3e00;
+    background: #8a3e00;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(166, 75, 0, 0.28);
 }
 
 .sc-btn-danger-outline {
     align-self: flex-start;
-    border-color: #c0362c;
+    border-color: #e9b4ae;
     background: #ffffff;
     color: #c0362c;
 }
 
 .sc-btn-danger-outline:hover {
-    background: #c0362c;
-    color: #ffffff;
+    border-color: #c0362c;
+    background: var(--soft-red-bg);
+    color: #a82d24;
+    box-shadow: 0 3px 10px rgba(192, 54, 44, 0.14);
 }
 
 /* ---------- Dashboard lists ---------- */
@@ -168,7 +175,8 @@
     height: 22px;
     padding: 0 6px;
     border-radius: 999px;
-    background: #e8ecef;
+    background: var(--tint);
+    color: var(--navy);
     font-size: 11px;
     font-weight: 600;
 }
@@ -219,12 +227,8 @@
     cursor: pointer;
 }
 
-.queue-row:hover td {
-    background: #f2f5f7;
-}
-
 .queue-row.selected td {
-    background: #e3eef6;
+    background: var(--tint) !important;
 }
 
 .queue-row.selected td:first-child {
@@ -249,8 +253,15 @@
 }
 
 .review-file > i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 42px;
+    height: 42px;
     margin-top: 6px;
-    font-size: 22px;
+    border-radius: 10px;
+    background: var(--tint);
+    font-size: 19px;
     color: var(--navy);
 }
 
@@ -265,9 +276,10 @@
 
 .fact-box {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: 6px;
-    background: var(--panel-gray);
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--tint-2);
 }
 
 .fact-box div {
@@ -302,9 +314,22 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 5px 0;
+    margin: 0 -8px;
+    padding: 6px 8px;
+    border-radius: 6px;
     font-size: 12px;
     cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.checklist li label:hover {
+    background: var(--tint-2);
+}
+
+.checklist li label:has(input:checked) span {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: rgba(107, 118, 128, 0.5);
 }
 
 .checklist input {
@@ -348,15 +373,20 @@
     border-radius: var(--radius);
     color: inherit;
     text-decoration: none;
-    transition: transform 0.15s ease;
+    transition: transform 0.2s var(--ease);
 }
 
 .stat-link .stat-card {
     height: 100%;
+    transition: box-shadow 0.2s ease;
 }
 
 .stat-link:hover {
     transform: translateY(-2px);
+}
+
+.stat-link:hover .stat-card {
+    box-shadow: var(--shadow-lg);
 }
 
 .stat-link.is-current .stat-card {
@@ -366,16 +396,6 @@
 .stat-link:focus-visible {
     outline: 2px solid var(--sky);
     outline-offset: 3px;
-}
-
-.file-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.file-name i {
-    color: var(--navy);
 }
 
 .pager {
@@ -429,6 +449,7 @@
     border: 1.5px solid transparent;
     color: inherit;
     text-decoration: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s var(--ease);
 }
 
 .section-card .hbar-track {
@@ -437,10 +458,18 @@
 
 .section-card:hover {
     border-color: #b9c0c6;
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+}
+
+.section-card:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
 }
 
 .section-card.is-current {
     border-color: var(--navy);
+    box-shadow: 0 0 0 3px rgba(12, 51, 71, 0.08), var(--shadow);
 }
 
 .section-card.state-reviewed .hbar-fill {
@@ -616,9 +645,16 @@ dialog.modal-xl {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
-    margin: 0 22px;
-    padding: 14px 0 18px;
+    padding: 14px 22px;
     border-top: 1px solid var(--line);
+    border-radius: 0 0 14px 14px;
+    background: var(--tint-2);
+}
+
+.modal-foot .sc-btn {
+    min-width: 96px;
+    padding-top: 9px;
+    padding-bottom: 9px;
 }
 
 .modal-hint {
@@ -704,13 +740,20 @@ dialog.modal-xl {
 .form-field select,
 .form-field textarea {
     width: 100%;
-    padding: 9px 10px;
-    border: 1px solid #b9c0c6;
-    border-radius: 6px;
+    padding: 9px 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
     background: #ffffff;
     color: var(--text);
     font: inherit;
     font-size: 13px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-field input:not([type="file"]):hover,
+.form-field select:hover,
+.form-field textarea:hover {
+    border-color: #aeb7bf;
 }
 
 .form-field input[readonly] {
@@ -725,8 +768,9 @@ dialog.modal-xl {
 .form-field input:focus-visible,
 .form-field select:focus-visible,
 .form-field textarea:focus-visible {
-    outline: 2px solid var(--sky);
-    outline-offset: 1px;
+    border-color: var(--sky);
+    outline: none;
+    box-shadow: var(--ring);
 }
 
 .form-row {
@@ -847,6 +891,49 @@ dialog.modal-xl {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
+/* Watermark: the uploader's SR code in the middle of a previewed picture (PDF pages get it drawn on the canvas) */
+.viewer-figure {
+    position: relative;
+    max-width: none;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.viewer-figure img {
+    display: block;
+    width: 100%;
+}
+
+.viewer-mark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+.viewer-mark span {
+    transform: rotate(-30deg);
+    color: rgba(12, 51, 71, 0.1);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+/* Word / PowerPoint preview: the viewer page inside the canvas */
+.viewer-frame {
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 6px;
+    background: #ffffff;
+}
+
 .viewer-msg {
     align-self: center;
     max-width: 320px;
@@ -929,7 +1016,7 @@ dialog.modal-xl {
     }
 
     .modal-foot {
-        margin: 0 16px;
+        padding: 12px 16px;
     }
 
     .modal-foot .sc-btn {
@@ -943,7 +1030,26 @@ dialog.modal-xl {
 
 @media (prefers-reduced-motion: reduce) {
     dialog.sc-modal[open] { animation: none; }
-    .stat-link { transition: none; }
+    .stat-link,
+    .section-card { transition: none; }
+    .stat-link:hover,
+    .section-card:hover { transform: none; }
+}
+
+/* My sections: row buttons + missing-file warning */
+.row-actions {
+    display: inline-flex;
+    gap: 6px;
+}
+
+.file-missing {
+    margin-top: 4px !important;
+    color: var(--soft-red);
+    font-weight: 600;
+}
+
+.file-missing i {
+    margin-right: 4px;
 }
 
 /* Remarks under a "Returned" pill (My sections) */
@@ -992,4 +1098,334 @@ dialog.modal-xl {
 @media (max-width: 700px) {
     .page-head { flex-direction: column; align-items: stretch; }
     .page-head-actions { justify-content: flex-start; }
+}
+
+/* ---------------------------------------------------------
+   Users (President)
+   --------------------------------------------------------- */
+.user-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--sky), var(--blue));
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.user-you {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    vertical-align: 1px;
+}
+
+.role-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.user-locked {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.role-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.role-grid legend {
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.role-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.role-option:hover {
+    border-color: #aeb7bf;
+}
+
+.role-option:has(input:checked) {
+    border-color: var(--navy);
+    background: var(--tint);
+}
+
+.role-option:has(input:focus-visible) {
+    box-shadow: var(--ring);
+}
+
+.role-option input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    accent-color: var(--navy);
+}
+
+.role-option strong {
+    display: block;
+    font-size: 12.5px;
+}
+
+.role-option small {
+    display: block;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--muted);
+}
+
+.role-option.is-locked {
+    cursor: not-allowed;
+    opacity: 0.75;
+}
+
+@media (max-width: 560px) {
+    .role-grid { grid-template-columns: 1fr; }
+}
+
+/* ---- Users page: account status (block / deactivate / reactivate) ---- */
+.inline-form { display: inline; margin: 0; }
+
+.users-table tr.is-inactive .user-cell,
+.users-table tr.is-inactive .role-pills { opacity: .55; }
+
+.user-reason {
+    display: block;
+    max-width: 220px;
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-danger {
+    background: var(--soft-red-bg);
+    border-color: #f0c4bf;
+    border-left-color: #c0362c;
+    color: #8f2a21;
+}
+
+/* ---- Users page: ⋮ row menu (Edit roles · Block / deactivate / Reactivate · Delete) ---- */
+.row-menu {
+    position: relative;
+    display: inline-block;
+}
+
+.row-menu-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted, #5f6b76);
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.row-menu-btn:hover,
+.row-menu.is-open .row-menu-btn {
+    border-color: var(--line-strong);
+    background: #ffffff;
+    color: var(--navy);
+}
+.row-menu-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+.row-menu-list {
+    /* fixed: placed by the page script next to the ⋮ button, so the scrolling table can't clip it */
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    min-width: 210px;
+    padding: 6px;
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+    text-align: left;
+}
+.row-menu-list[hidden] { display: none; }
+
+.row-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--navy);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.row-menu-item i { width: 16px; text-align: center; opacity: .8; }
+.row-menu-item:hover,
+.row-menu-item:focus-visible { background: var(--tint); outline: none; }
+.row-menu-item.is-danger { color: #b3261e; }
+.row-menu-item.is-danger:hover,
+.row-menu-item.is-danger:focus-visible { background: var(--soft-red-bg); }
+
+.row-menu-sep { height: 1px; margin: 4px 2px; background: var(--line-strong); }
+
+.row-menu-note {
+    display: flex;
+    gap: 8px;
+    max-width: 230px;
+    padding: 8px 10px;
+    color: var(--muted, #5f6b76);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+}
+.row-menu-note i { margin-top: 2px; }
+
+.row-menu-list .inline-form { display: block; }
+
+/* =========================================================
+   My sections: repository bar (switch, edit, add, delete)
+   ========================================================= */
+.repo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 18px;
+    margin-bottom: 16px;
+    padding: 16px 18px;
+}
+
+.repo-bar-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--tint);
+    color: var(--navy);
+    font-size: 18px;
+}
+
+.repo-bar-text {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.repo-bar-kicker {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.repo-bar-text h2 {
+    margin: 2px 0 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.repo-bar-text p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.repo-switch select {
+    min-width: 220px;
+}
+
+.repo-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Repositories panel: each row switches repository */
+.repo-list li {
+    padding: 0;
+}
+
+.repo-link {
+    display: block;
+    flex: 1;
+    margin: 0 -8px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.repo-link:hover {
+    background: var(--tint-2);
+}
+
+.repo-link.is-current {
+    background: var(--tint);
+    box-shadow: inset 3px 0 0 var(--navy);
+}
+
+.repo-link:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+}
+
+@media (max-width: 700px) {
+    .repo-switch,
+    .repo-switch select {
+        width: 100%;
+    }
+}
+
+/* Why a repository can't be deleted (it still has files) */
+.repo-delete-why {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 260px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.repo-bar-actions .sc-btn[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
 }

@@ -2,10 +2,11 @@
 /**
  * Student library shell: navy sidebar (logo, Home + sections, share card) + top bar (search, access pill) + page banner.
  * Expects (set by Student::page()): $isHome, $title, $subtitle, $crumbs [[label, url|null], ...], $backUrl,
- * $activeCat, $categories, $searchQuery, $isLoggedIn, $firstName, $lastName, $email, $isCouncil,
- * share form: $shareOpen, $shareOptions, $emailDomain, $allowedExt, $maxMb.
- * The library is public and students never sign in: "Submit Resource" opens a form asking for their name
- * and school G Suite email. Signed-in Council members still get their account menu.
+ * $activeCat, $activeNav, $categories, $searchQuery, $isLoggedIn, $isContributor, $firstName, $lastName, $email,
+ * $isCouncil, $loginUrl, share dialog: $shareOpen, $shareOptions, $registerUrl, $loginShareUrl, $allowedExt, $maxMb.
+ * Browsing is public. Sharing notes, liking and saving need an account: guests who click "Submit Resource"
+ * are asked to create one (and come back to the form after signing in). Their first shared file makes
+ * them a Contributor, and "My submissions" shows where each file is in the review.
  * The home page draws its own hero; every other page gets the navy banner with breadcrumbs.
  * Sections: 'toolbar' (right of the banner heading), 'content', 'modals'.
  */
@@ -17,6 +18,7 @@ $asset = static fn (string $path) => base_url($path) . '?v=' . @filemtime(FCPATH
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($title) ?> | CICS Nexus Library</title>
+    <?= view('partials/favicon') ?>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +61,16 @@ $asset = static fn (string $path) => base_url($path) . '?v=' . @filemtime(FCPATH
             // Opened from a category folder: the circle's edge glows in that folder's colour
             const color = useCircle && typeof saved.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(saved.color) ? saved.color : null;
             if (color) root.style.setProperty('--wipe-color', color);
+
+            // Leaving this page: only the folder / landing circle reveal uses a view transition.
+            // Any other link skips it right away, so the browser never freezes the page on a
+            // snapshot (that is what made clicks and hovers feel late after changing page).
+            window.addEventListener('pageswap', e => {
+                if (!e.viewTransition) return;
+                let wipe = null;
+                try { wipe = sessionStorage.getItem('nexusWipe'); } catch (err) { /* storage blocked */ }
+                if (!wipe) e.viewTransition.skipTransition();
+            });
 
             if ('CSSViewTransitionRule' in window) {
                 window.addEventListener('pagereveal', e => {
@@ -120,6 +132,30 @@ foreach ($categories as $c) {
             <?php endforeach; ?>
         </nav>
 
+        <?php if ($isLoggedIn): ?>
+            <!-- The student's own lists -->
+            <nav class="lib-side-nav lib-side-mine" aria-label="Your library">
+                <p class="lib-side-heading">You</p>
+                <a href="<?= base_url('student/saved') ?>" class="lib-side-item<?= $activeNav === 'saved' ? ' active' : '' ?>"<?= $activeNav === 'saved' ? ' aria-current="page"' : '' ?>>
+                    <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+                    <span class="lib-side-name">Saved</span>
+                </a>
+                <?php if ($isContributor): ?>
+                    <a href="<?= base_url('student/submissions') ?>" class="lib-side-item<?= $activeNav === 'submissions' ? ' active' : '' ?>"<?= $activeNav === 'submissions' ? ' aria-current="page"' : '' ?>>
+                        <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+                        <span class="lib-side-name">My submissions</span>
+                    </a>
+                <?php endif; ?>
+                <form action="<?= base_url('logout') ?>" method="post" class="lib-side-logout">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="lib-side-item">
+                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                        <span class="lib-side-name">Log out</span>
+                    </button>
+                </form>
+            </nav>
+        <?php endif; ?>
+
         <div class="lib-side-share">
             <i class="fa-solid fa-paper-plane lib-side-share-icon" aria-hidden="true"></i>
             <p class="lib-side-share-title">Share Your Notes</p>
@@ -161,7 +197,18 @@ foreach ($categories as $c) {
                     </button>
                     <div class="lib-user-menu" id="libUserMenu" hidden>
                         <p class="lib-user-name"><?= esc(trim($firstName . ' ' . $lastName)) ?></p>
+                        <?php if ($isContributor): ?>
+                            <p class="lib-user-role"><i class="fa-solid fa-award" aria-hidden="true"></i> Contributor</p>
+                        <?php endif; ?>
                         <p class="lib-user-email"><?= esc($email) ?></p>
+                        <a href="<?= base_url('student/saved') ?>" class="lib-user-item">
+                            <i class="fa-regular fa-bookmark" aria-hidden="true"></i> Saved
+                        </a>
+                        <?php if ($isContributor): ?>
+                            <a href="<?= base_url('student/submissions') ?>" class="lib-user-item">
+                                <i class="fa-solid fa-list-check" aria-hidden="true"></i> My submissions
+                            </a>
+                        <?php endif; ?>
                         <?php if ($isCouncil): ?>
                             <a href="<?= base_url('dashboard') ?>" class="lib-user-item">
                                 <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i> Council dashboard
@@ -175,6 +222,10 @@ foreach ($categories as $c) {
                         </form>
                     </div>
                 </div>
+                <?php else: ?>
+                <a href="<?= esc($loginUrl, 'attr') ?>" class="lib-btn lib-btn-primary lib-signin">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Sign in</span>
+                </a>
                 <?php endif; ?>
             </div>
         </header>
@@ -232,18 +283,19 @@ foreach ($categories as $c) {
 
     <?php
     $old       = static fn (string $key) => esc((string) old($key), 'attr');
-    $selected  = static fn (string $key, $id) => (string) old($key) === (string) $id ? ' selected' : '';
+    $selected  = static fn (string $key, int $id) => (string) old($key) === (string) $id ? ' selected' : '';
     $acceptExt = implode(',', array_map(static fn ($e) => '.' . $e, $allowedExt));
     ?>
-    <!-- Share your notes (no sign-in: name + school email) -->
-    <dialog class="lib-modal lib-form-modal" id="libShare" aria-labelledby="libShareTitle"<?= $shareOpen ? ' data-autoopen' : '' ?>>
+    <!-- Share your notes: signed-in students upload here (and become Contributors); guests are asked to create an account -->
+    <dialog class="lib-modal lib-form-modal lib-share-modal" id="libShare" aria-labelledby="libShareTitle"<?= $shareOpen ? ' data-autoopen' : '' ?>>
+    <?php if ($isLoggedIn): ?>
         <form method="post" action="<?= base_url('student/share') ?>" enctype="multipart/form-data">
             <?= csrf_field() ?>
             <header class="lib-modal-head">
                 <span class="lib-form-icon" aria-hidden="true"><i class="fa-solid fa-upload"></i></span>
                 <div class="lib-modal-titles">
                     <h2 id="libShareTitle">Share your notes</h2>
-                    <p class="lib-muted">No account needed. The Technical Committee checks every file before it is added.</p>
+                    <p class="lib-muted">Sending as <?= esc(trim($firstName . ' ' . $lastName)) ?>. The Technical Committee checks every file, and you can follow it on "My submissions".</p>
                 </div>
                 <button type="button" class="lib-icon-btn lib-modal-close" data-share-close aria-label="Close">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -251,27 +303,6 @@ foreach ($categories as $c) {
             </header>
 
             <div class="lib-form-body">
-                <!-- Left empty by people; bots fill it in -->
-                <div class="lib-hp" aria-hidden="true">
-                    <label for="shareWebsite">Website</label>
-                    <input type="text" id="shareWebsite" name="website" tabindex="-1" autocomplete="off">
-                </div>
-
-                <div class="lib-form-row">
-                    <div class="lib-field">
-                        <label for="shareName">Your name</label>
-                        <input type="text" id="shareName" name="full_name" required minlength="2" maxlength="120"
-                               autocomplete="name" value="<?= $old('full_name') ?>" placeholder="Juan Dela Cruz">
-                    </div>
-                    <div class="lib-field">
-                        <label for="shareEmail">School email</label>
-                        <input type="email" id="shareEmail" name="email" required maxlength="255" autocomplete="email"
-                               value="<?= $old('email') ?>" placeholder="yourname<?= esc($emailDomain, 'attr') ?>"
-                               data-domain="<?= esc($emailDomain, 'attr') ?>">
-                        <span class="lib-help">Only <?= esc($emailDomain) ?> addresses are accepted.</span>
-                    </div>
-                </div>
-
                 <div class="lib-field">
                     <span class="lib-label">File</span>
                     <label class="lib-file">
@@ -337,7 +368,90 @@ foreach ($categories as $c) {
                 <button type="submit" class="lib-btn lib-btn-primary" data-share-submit>Send to the Committee</button>
             </footer>
         </form>
+    <?php else: ?>
+        <div class="lib-share-wrap">
+            <header class="lib-modal-head">
+                <span class="lib-form-icon" aria-hidden="true"><i class="fa-solid fa-paper-plane"></i></span>
+                <div class="lib-modal-titles">
+                    <h2 id="libShareTitle">Share your notes</h2>
+                    <p class="lib-muted">Create a free account with your school email to share notes and follow their review.</p>
+                </div>
+                <button type="button" class="lib-icon-btn lib-modal-close" data-share-close aria-label="Close">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="lib-form-body">
+                <ol class="lib-share-steps">
+                    <li>
+                        <span class="lib-share-num" aria-hidden="true">1</span>
+                        <div>
+                            <strong>Create your account</strong>
+                            <span>Use your school G Suite email. You'll come right back here after signing in.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="lib-share-num" aria-hidden="true">2</span>
+                        <div>
+                            <strong>Upload your notes</strong>
+                            <span>Your account becomes a Contributor account.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="lib-share-num" aria-hidden="true">3</span>
+                        <div>
+                            <strong>Follow the review</strong>
+                            <span>"My submissions" shows each step: Committee, Secretary / VP, President / Advisor, then published.</span>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="lib-share-rules">
+                    <p><i class="fa-regular fa-file-lines" aria-hidden="true"></i> <?= esc(strtoupper(implode(', ', $allowedExt))) ?> · max <?= (int) $maxMb ?> MB</p>
+                    <p><i class="fa-regular fa-circle-check" aria-hidden="true"></i> Only your own notes, not files from a professor or lecturer.</p>
+                </div>
+            </div>
+
+            <footer class="lib-form-foot">
+                <a href="<?= esc($loginShareUrl, 'attr') ?>" class="lib-btn lib-btn-outline">I have an account</a>
+                <a href="<?= esc($registerUrl, 'attr') ?>" class="lib-btn lib-btn-primary" data-share-go>Create account</a>
+            </footer>
+        </div>
+    <?php endif; ?>
     </dialog>
+
+    <?php if (! $isLoggedIn): ?>
+        <!-- Guests who tap Save (bookmark): saving needs an account (hearts don't) -->
+        <dialog class="lib-modal lib-form-modal lib-share-modal" id="libSaveSignin" aria-labelledby="libSaveTitle" aria-describedby="libSaveText">
+            <div class="lib-share-wrap">
+                <header class="lib-modal-head">
+                    <span class="lib-form-icon" aria-hidden="true"><i class="fa-solid fa-bookmark"></i></span>
+                    <div class="lib-modal-titles">
+                        <h2 id="libSaveTitle">Sign in to save</h2>
+                        <p class="lib-muted" id="libSaveText">
+                            You need to sign in to save <strong data-save-title>this material</strong>.
+                            Saved files are kept in your account, under "Saved".
+                        </p>
+                    </div>
+                    <button type="button" class="lib-icon-btn lib-modal-close" data-save-close aria-label="Close">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </header>
+
+                <div class="lib-form-body">
+                    <p class="lib-save-note">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                        You can still like files without an account. Your hearts move to your account when you sign in.
+                    </p>
+                </div>
+
+                <footer class="lib-form-foot">
+                    <a href="<?= esc($registerHereUrl, 'attr') ?>" class="lib-btn lib-btn-outline">Create account</a>
+                    <a href="<?= esc($loginUrl, 'attr') ?>" class="lib-btn lib-btn-primary" data-save-go>Sign in</a>
+                </footer>
+            </div>
+        </dialog>
+    <?php endif; ?>
 
     <!-- Loading: progress bar across the top + a card over the page area for slower loads (student.js) -->
     <div class="lib-progress" aria-hidden="true"><span></span></div>

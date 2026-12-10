@@ -18,7 +18,7 @@ CREATE TABLE `approvals` (
   `submission_id` int(11) NOT NULL,
   `approver_id` int(11) NOT NULL,
   `role_id` int(11) NOT NULL,
-  `approval_stage` enum('Technical Committee','Secretary','Vice President','President') NOT NULL,
+  `approval_stage` enum('Technical Committee','Secretary','Vice President','President','Advisor') NOT NULL,
   `decision` enum('Pending','Approved','Rejected','Revision Required') NOT NULL DEFAULT 'Pending',
   `remarks` text DEFAULT NULL,
   `reviewed_at` timestamp NULL DEFAULT NULL,
@@ -65,6 +65,7 @@ CREATE TABLE `materials` (
   `file_path` varchar(500) NOT NULL,
   `file_type` varchar(50) NOT NULL,
   `file_size` bigint(20) unsigned NOT NULL,
+  `archived_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`material_id`),
@@ -82,7 +83,7 @@ CREATE TABLE `materials` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE `roles` (
   `role_id` int(11) NOT NULL AUTO_INCREMENT,
-  `role_name` enum('Admin','Repository Manager','President','Vice-President','Secretary','Technical Committee','Student') NOT NULL DEFAULT 'Student',
+  `role_name` enum('Admin','President','Vice-President','Secretary','Technical Committee','Student','Advisor','Contributor') NOT NULL DEFAULT 'Student',
   `description` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`role_id`),
   UNIQUE KEY `uq_roles_role_name` (`role_name`)
@@ -129,6 +130,10 @@ CREATE TABLE `users` (
   `nickname` varchar(100) DEFAULT NULL,
   `email` varchar(255) DEFAULT NULL,
   `password` varchar(255) NOT NULL COMMENT 'PHP password_hash() output; never plaintext',
+  `account_status` enum('active','blocked','deactivated') NOT NULL DEFAULT 'active',
+  `status_reason` varchar(500) DEFAULT NULL,
+  `status_changed_at` timestamp NULL DEFAULT NULL,
+  `status_changed_by` int(11) DEFAULT NULL,
   `date_changed` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `date_registered` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`user_id`),
@@ -141,4 +146,56 @@ CREATE TABLE `year_levels` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`year_level_id`),
   UNIQUE KEY `uq_year_levels_name` (`year_level_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `material_likes` (
+  `user_id` int(11) NOT NULL,
+  `material_id` int(11) NOT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`material_id`),
+  KEY `idx_material_likes_material` (`material_id`),
+  CONSTRAINT `fk_material_likes_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_material_likes_material` FOREIGN KEY (`material_id`) REFERENCES `materials` (`material_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `material_bookmarks` (
+  `user_id` int(11) NOT NULL,
+  `material_id` int(11) NOT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`material_id`),
+  KEY `idx_material_bookmarks_material` (`material_id`),
+  CONSTRAINT `fk_material_bookmarks_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_material_bookmarks_material` FOREIGN KEY (`material_id`) REFERENCES `materials` (`material_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `material_guest_likes` (
+  `guest_key` char(32) NOT NULL,
+  `material_id` int(11) NOT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`guest_key`,`material_id`),
+  KEY `idx_material_guest_likes_material` (`material_id`),
+  CONSTRAINT `fk_material_guest_likes_material` FOREIGN KEY (`material_id`) REFERENCES `materials` (`material_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `semester_tasks` (
+  `task_id` int(11) NOT NULL AUTO_INCREMENT,
+  `term` varchar(20) NOT NULL,
+  `task` enum('link','old') NOT NULL,
+  `material_id` int(11) NOT NULL,
+  `category_id` int(11) NOT NULL,
+  `done_by` int(11) DEFAULT NULL,
+  `note` varchar(255) DEFAULT NULL,
+  `done_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`task_id`),
+  UNIQUE KEY `uq_semester_task` (`term`,`task`,`material_id`),
+  KEY `idx_semester_tasks_category` (`category_id`),
+  CONSTRAINT `fk_semester_tasks_material` FOREIGN KEY (`material_id`) REFERENCES `materials` (`material_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_semester_tasks_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_semester_tasks_user` FOREIGN KEY (`done_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `semester_reviews` (
+  `term` varchar(20) NOT NULL,
+  `category_id` int(11) NOT NULL,
+  `reviewed_by` int(11) DEFAULT NULL,
+  `reviewed_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`term`,`category_id`),
+  KEY `idx_semester_reviews_category` (`category_id`),
+  CONSTRAINT `fk_semester_reviews_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_semester_reviews_user` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -23,8 +23,41 @@ class MaterialModel extends Model
     protected $returnType    = 'array';
     protected $allowedFields = [
         'title', 'description', 'category_id', 'subject_id', 'year_level_id', 'folder_id',
-        'uploaded_by', 'file_name', 'file_path', 'file_type', 'file_size',
+        'uploaded_by', 'file_name', 'file_path', 'file_type', 'file_size', 'archived_at',
     ];
+
+    /**
+     * Deletes a material for good: its submissions (their approvals go with them), likes,
+     * bookmarks, semester tasks, then the stored file. activity_logs keep their history.
+     *
+     * @return bool False when the database refused (nothing is deleted then)
+     */
+    public function deleteWithHistory(array $material): bool
+    {
+        $id = (int) $material['material_id'];
+        $db = $this->db;
+
+        $db->transBegin();
+        try {
+            $db->table('submissions')->where('material_id', $id)->delete(); // approvals: ON DELETE CASCADE
+            $db->table('materials')->where('material_id', $id)->delete();   // likes, bookmarks, tasks: CASCADE
+            if ($db->affectedRows() !== 1 || $db->transStatus() === false) {
+                $db->transRollback();
+
+                return false;
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Delete material ' . $id . ': ' . $e->getMessage());
+
+            return false;
+        }
+
+        \App\Libraries\MaterialFiles::discard($material); // nothing for links or files already gone
+
+        return true;
+    }
 
     // created_at / updated_at are filled by the database itself.
     protected $useTimestamps = false;
@@ -35,6 +68,7 @@ class MaterialModel extends Model
         'oldest' => ['Oldest',   'm.created_at ASC, m.material_id ASC'],
         'name'   => ['Name A–Z', 'm.title ASC'],
         'size'   => ['Largest',  'm.file_size DESC'],
+        'liked'  => ['Most liked', '(SELECT COUNT(*) FROM material_likes ml WHERE ml.material_id = m.material_id) DESC, m.created_at DESC'],
     ];
 
     /**
@@ -56,6 +90,7 @@ class MaterialModel extends Model
             ->join('categories c', 'c.category_id = m.category_id')
             ->join('year_levels y', 'y.year_level_id = m.year_level_id', 'left')
             ->join('subjects s', 's.subject_id = m.subject_id', 'left')
+            ->where('m.archived_at IS NULL') // removed in the semester review
             ->where(
                 "COALESCE((SELECT sb.submission_status FROM submissions sb
                            WHERE sb.material_id = m.material_id
@@ -160,6 +195,49 @@ class MaterialModel extends Model
         return $this->db->table($table)->insert($data) ? (int) $this->db->insertID() : false;
     }
 
+    /** Year levels (1st–4th year) in order: the folders inside every repository. */
+    public function yearLevels(): array
+    {
+        return array_map(static fn (array $r) => ['id' => (int) $r['year_level_id'], 'name' => $r['year_level_name']],
+            $this->db->table('year_levels')->orderBy('year_level_id')->get()->getResultArray());
+    }
+
+    /** Every material in a repository (published or not, archived too): a repository with any can't be deleted. */
+    public function countInCategory(int $id): int
+    {
+        return $this->db->table('materials')->where('category_id', $id)->countAllResults();
+    }
+
+    /**
+     * Deletes an empty repository. Its semester-review rows go with it (ON DELETE CASCADE).
+     *
+     * @return bool False when it still holds materials or the database refused
+     */
+    public function deleteCategory(int $id): bool
+    {
+        if ($this->countInCategory($id) > 0) {
+            return false;
+        }
+
+        try {
+            $this->db->table('categories')->where('category_id', $id)->delete();
+        } catch (\Throwable $e) {
+            log_message('error', 'Delete repository ' . $id . ': ' . $e->getMessage());
+
+            return false;
+        }
+
+        return $this->db->affectedRows() === 1;
+    }
+
+    /** Renames a repository (category) and / or changes its description. */
+    public function updateCategory(int $id, array $data): bool
+    {
+        $data = array_intersect_key($data, array_flip(['category_name', 'description']));
+
+        return $data !== [] && $this->db->table('categories')->where('category_id', $id)->update($data);
+    }
+
     public function findCategory(int $id): ?array
     {
         return $this->db->table('categories')->where('category_id', $id)->get()->getRowArray();
@@ -232,6 +310,10 @@ class MaterialModel extends Model
 
         if (isset($opts['category'])) {
             $b->where('m.category_id', $opts['category']);
+        }
+        // Only the materials this user bookmarked ("Saved" page)
+        if (isset($opts['savedBy'])) {
+            $b->join('material_bookmarks bm', 'bm.material_id = m.material_id AND bm.user_id = ' . (int) $opts['savedBy']);
         }
         $this->inGroup($b, $opts['year'] ?? null, $opts['subject'] ?? null);
 

@@ -15,7 +15,9 @@
  * @var array<string,string> $statuses  Options for the 'status' field: value => label
  * @var array<string,string> $sorts     Options for 'sort': value => label
  * @var list<string>|null    $assigned  Section names to list under the filters (committee "My assigned sections")
+ * @var array<string,string> $hidden    Values kept as hidden fields (and by "Clear Filters"), e.g. ['repository' => '3']
  */
+$hidden   = array_filter($hidden ?? [], static fn ($v) => (string) $v !== '');
 $fields   ??= ['q', 'repository', 'year_level', 'file_type', 'sort'];
 $labels   = ($labels ?? []) + [
     'q'          => 'Filters',
@@ -48,6 +50,9 @@ $options = [
 ];
 ?>
 <form class="sc-card sc-filters" method="get" action="<?= base_url($action) ?>" role="search">
+    <?php foreach ($hidden as $name => $value): ?>
+        <input type="hidden" name="<?= esc($name, 'attr') ?>" value="<?= esc($value, 'attr') ?>">
+    <?php endforeach; ?>
     <?php foreach ($fields as $field): $id = 'f-' . $action . '-' . $field; ?>
         <?php if ($field === 'q'): ?>
             <div class="filter-field filter-search">
@@ -79,7 +84,7 @@ $options = [
         <?php endif; ?>
     <?php endforeach; ?>
 
-    <a href="<?= base_url($action) ?>" class="sc-btn sc-btn-outline filter-clear">Clear Filters</a>
+    <a href="<?= base_url($action) . ($hidden === [] ? '' : '?' . http_build_query($hidden)) ?>" class="sc-btn sc-btn-outline filter-clear">Clear Filters</a>
 
     <?php if ($assigned !== null): ?>
         <div class="filter-chips">

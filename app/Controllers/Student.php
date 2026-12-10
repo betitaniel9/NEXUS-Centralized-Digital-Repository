@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\MaterialFiles;
+use App\Models\InteractionModel;
 use App\Models\MaterialModel;
 use App\Models\SubmissionModel;
 use App\Models\UserModel;
@@ -51,10 +52,7 @@ class Student extends BaseController
                 'files'       => $this->countLabel($c['files'], 'file') . ' · ' . $this->countLabel($c['folders'], 'folder'),
                 'color'       => $this->color($c['id'], $c['name']),
             ], $categories),
-            'latest'        => array_map(
-                fn (array $f) => $this->presentFile($f),
-                $this->materials->files(['sort' => 'newest', 'limit' => 6])
-            ),
+            'latest'        => $this->presentFiles($this->materials->files(['sort' => 'newest', 'limit' => 6])),
             'announcements' => $config->announcements,
             'stats'         => [
                 ['value' => number_format(array_sum(array_column($categories, 'files'))), 'label' => 'Files shared'],
@@ -64,26 +62,68 @@ class Student extends BaseController
         ], $categories);
     }
 
-    /** Inside a category: one folder per year level. */
+    /**
+     * Inside a category: folders only, no files yet. "All files" first (every file in the repository),
+     * then one folder per year level (1st–4th year), each holding its subject folders.
+     */
     public function category(int $categoryId): string
     {
         $category   = $this->categoryOr404($categoryId);
         $categories = $this->materials->categorySummaries();
-        $base       = 'student/folder/' . $categoryId . '/';
+        $base       = 'student/folder/' . $categoryId;
+        $color      = $this->color($categoryId, $category['category_name']);
+        $years      = array_column($this->materials->yearFolders($categoryId), null, 'id'); // id 0 = no year level
+        $total      = array_sum(array_column($years, 'files'));
+
+        $folders = [[
+            'url'   => base_url($base . '/files'),
+            'name'  => 'All files',
+            'meta'  => $this->countLabel($total, 'file') . ' · every year level',
+            'color' => $color,
+        ]];
+        foreach ($this->materials->yearLevels() as $y) {
+            $files   = (int) ($years[$y['id']]['files'] ?? 0);
+            $folders[] = [
+                'url'   => base_url($base . '/' . $y['id']),
+                'name'  => $y['name'],
+                'meta'  => $this->countLabel($files, 'file') . ' · ' . $this->countLabel((int) ($years[$y['id']]['folders'] ?? 0), 'subject'),
+                'color' => $color,
+            ];
+        }
 
         return $this->page('student/folders', [
             'bgPage'    => 'section',
             'title'     => $category['category_name'],
-            'subtitle'  => $category['description'] ?: 'Pick a year level.',
+            'subtitle'  => $category['description'] ?: 'Open "All files", or pick a year level.',
             'crumbs'    => [[$category['category_name'], null]],
             'backUrl'   => base_url('student'),
             'activeCat' => $categoryId,
-            'folders'   => array_map(fn (array $y) => [
-                'url'   => base_url($base . ($y['id'] ?: 'all')),
-                'name'  => $y['name'] ?? 'All years',
-                'meta'  => $this->countLabel($y['files'], 'file') . ' · ' . $this->countLabel($y['folders'], 'folder'),
-                'color' => $this->color($categoryId, $category['category_name']),
-            ], $this->materials->yearFolders($categoryId)),
+            'folders'   => $total === 0 ? [] : $folders,
+            'emptyText' => 'Nothing has been published in this section yet.',
+        ], $categories);
+    }
+
+    /** The "All files" folder: every published file in the repository. */
+    public function allFiles(int $categoryId): string
+    {
+        $category   = $this->categoryOr404($categoryId);
+        $categories = $this->materials->categorySummaries();
+        $sort       = $this->sortKey();
+        $files      = $this->materials->files(['category' => $categoryId, 'sort' => $sort]);
+
+        return $this->page('student/files', [
+            'bgPage'    => 'year',
+            'title'     => 'All files',
+            'subtitle'  => $category['category_name'] . ' · every year level',
+            'crumbs'    => [
+                [$category['category_name'], base_url('student/folder/' . $categoryId)],
+                ['All files', null],
+            ],
+            'backUrl'   => base_url('student/folder/' . $categoryId),
+            'activeCat' => $categoryId,
+            'files'     => $this->presentFiles($files),
+            'sort'      => $sort,
+            'q'         => '',
             'emptyText' => 'Nothing has been published in this section yet.',
         ], $categories);
     }
@@ -140,7 +180,7 @@ class Student extends BaseController
             ],
             'backUrl'   => base_url('student/folder/' . $categoryId . '/' . $year),
             'activeCat' => $categoryId,
-            'files'     => array_map(fn (array $f) => $this->presentFile($f), $files),
+            'files'     => $this->presentFiles($files),
             'sort'      => $sort,
             'q'         => '',
             'emptyText' => 'No files here yet.',
@@ -163,7 +203,7 @@ class Student extends BaseController
             'crumbs'    => [['Search', null]],
             'backUrl'   => null,
             'activeCat' => null,
-            'files'     => array_map(fn (array $f) => $this->presentFile($f), $files),
+            'files'     => $this->presentFiles($files),
             'sort'      => $sort,
             'q'         => $q,
             'emptyText' => $q === '' ? '' : 'No files match your search. Try a shorter word or a subject name.',
@@ -184,31 +224,46 @@ class Student extends BaseController
         return MaterialFiles::respond($this->response, $this->fileOr404($id), false);
     }
 
-    // ---------------------------------------------------------------- share notes (no sign-in)
+    /** Viewer page: shows PDFs, images, Word and PowerPoint files without downloading (?embed=1 inside the pop-up). */
+    public function preview(int $id)
+    {
+        $material = $this->fileOr404($id);
+
+        $link = MaterialFiles::externalUrl($material);
+        if ($link !== null) {
+            return redirect()->to($link);
+        }
+
+        return view('files/viewer', MaterialFiles::viewerData(
+            $material,
+            base_url('student/files/' . $id . '/view'),
+            base_url('student/files/' . $id . '/download'),
+            base_url('student/files/' . $id . '/pdf'),
+            $this->request->getGet('embed') === '1'
+        ));
+    }
+
+    /** Office file converted to PDF for the viewer (published materials only). */
+    public function pdf(int $id)
+    {
+        return MaterialFiles::respondPdf($this->response, $this->fileOr404($id));
+    }
+
+    // ---------------------------------------------------------------- share notes (signed-in students)
 
     /**
-     * "Share your notes": a student sends a file with their name and school G Suite email.
-     * It goes to the Technical Committee's Review page (status 'Pending Review').
+     * "Share your notes" (route needs an account): a signed-in student sends a file.
+     * It goes to the Technical Committee's Review page (status 'Pending Review'),
+     * and the student becomes a Contributor so they can follow it on "My submissions".
      */
     public function share(): RedirectResponse
     {
         $config = config('Nexus');
+        $userId = (int) session()->get('user_id');
         $back   = fn (string $error) => redirect()->back()->withInput()
             ->with('error', $error)->with('shareOpen', true);
 
-        // Bots fill in every field, including this hidden one: pretend it worked
-        if (trim((string) $this->request->getPost('website')) !== '') {
-            return redirect()->to($this->pageWithoutShare())->with('success', 'Thanks! Your notes were sent to the Technical Committee.');
-        }
-
-        $domain = $config->schoolEmailDomain;
         $rules  = [
-            'full_name'     => ['label' => 'Name', 'rules' => 'required|min_length[2]|max_length[120]'],
-            'email'         => [
-                'label'  => 'School email',
-                'rules'  => 'required|valid_email|max_length[255]|regex_match[/' . preg_quote($domain, '/') . '$/i]',
-                'errors' => ['regex_match' => 'Use your school G Suite email (ending in ' . $domain . ').'],
-            ],
             'title'         => ['label' => 'Title', 'rules' => 'required|max_length[255]'],
             'section_id'    => ['label' => 'Section', 'rules' => 'required|is_natural_no_zero|is_not_unique[categories.category_id]'],
             'year_level_id' => ['label' => 'Year level', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[year_levels.year_level_id]'],
@@ -231,17 +286,16 @@ class Student extends BaseController
             return $back('Your notes were not sent. ' . implode(' ', $this->validator->getErrors()));
         }
 
-        // Stop one visitor from flooding the Committee's queue (only valid sends count)
-        if (! service('throttler')->check('share-' . md5($this->request->getIPAddress()), $config->sharesPerHour, HOUR)) {
+        // Stop one account from flooding the Committee's queue (only valid sends count)
+        if (! service('throttler')->check('share-user-' . $userId, $config->sharesPerHour, HOUR)) {
             return $back('You have sent several files in a short time. Please try again in an hour.');
         }
 
-        $name  = preg_replace('/\s+/', ' ', trim((string) $this->request->getPost('full_name')));
-        $email  = strtolower(trim((string) $this->request->getPost('email')));
+        $name   = (string) session()->get('first_name');
         $title  = trim((string) $this->request->getPost('title'));
         $stored = MaterialFiles::store($this->request->getFile('file'));
 
-        $submissionId = (new SubmissionModel())->createFromStudent($name, $email, [
+        $submissionId = (new SubmissionModel())->createFromContributor($userId, [
             'title'         => $title,
             'category_id'   => (int) $this->request->getPost('section_id'),
             'year_level_id' => ((int) $this->request->getPost('year_level_id')) ?: null,
@@ -254,51 +308,249 @@ class Student extends BaseController
             return $back('Your notes were not sent because of a server error. Please try again.');
         }
 
-        return redirect()->to($this->pageWithoutShare())
-            ->with('success', 'Thanks, ' . $name . '! "' . $title . '" was sent to the Technical Committee. It will appear in the library once it is approved.');
+        // The new Contributor role shows "My submissions" straight away
+        $roles = (new UserModel())->getRoleNames($userId);
+        session()->set(['roles' => $roles, 'council_role' => UserModel::primaryCouncilRole($roles)]);
+
+        return redirect()->to(base_url('student/submissions'))
+            ->with('success', 'Thanks, ' . $name . '! "' . $title . '" was sent to the Technical Committee. '
+                . 'You can follow it here; it will appear in the library once it is approved.');
     }
 
-    /** The library page the form was sent from, without ?share=1 (so the form doesn't open again). */
-    private function pageWithoutShare(): string
-    {
-        // Read through session() so the session is started (previous_url() alone may not see it yet)
-        $previous = (string) (session()->get('_ci_previous_url') ?? '');
-        $parts    = parse_url($previous);
-        $base     = parse_url(base_url());
+    // ---------------------------------------------------------------- my submissions / saved
 
-        // Only go back to pages of this site
-        if (! isset($parts['path']) || ($parts['host'] ?? '') !== ($base['host'] ?? '')) {
-            return base_url('student');
+    /** My submissions: every file this student shared and where it is in the approval flow. */
+    public function submissions(): string
+    {
+        $categories = $this->materials->categorySummaries();
+        $steps      = SubmissionModel::TRACK_STEPS;
+        $order      = array_keys($steps);
+
+        $rows = (new SubmissionModel())->forContributor((int) session()->get('user_id'));
+
+        // Hearts (accounts + guests) and saves on this contributor's files
+        $reactions = new InteractionModel();
+        $ids       = array_values(array_unique(array_map(static fn ($s) => (int) $s['material_id'], $rows)));
+        $likes     = $reactions->forMaterials($ids, null)['likes'];
+        $saves     = $reactions->saveCounts($ids);
+
+        $items = array_map(function (array $s) use ($steps, $order, $likes, $saves) {
+            $at       = array_search($s['step'], $order, true);
+            $returned = $s['returned'];
+            $id       = (int) $s['material_id'];
+
+            return [
+                'state'      => $returned ? 'returned' : ($s['step'] === 'published' ? 'published' : 'review'),
+                'likes'      => $likes[$id] ?? 0,
+                'saves'      => $saves[$id] ?? 0,
+                'title'      => $s['title'],
+                'path'       => $s['category_name'] . ' / ' . ($s['year_level_name'] ?? 'All years') . ' / ' . ($s['subject_name'] ?? 'General'),
+                'where'      => [$s['category_name'], $s['year_level_name'] ?? 'All years', $s['subject_name'] ?? 'General'],
+                'stepNo'     => $at + 1,
+                'stepTotal'  => count($order),
+                'note'       => $s['submission_notes'] ?? null, // the contributor's own message to the committee
+                'previewUrl' => $s['step'] === 'published' && ! $returned ? base_url('student/files/' . $id . '/preview') : null,
+                'color'      => $this->color((int) $s['category_id'], $s['category_name']),
+                'badge'      => MaterialFiles::externalUrl($s) !== null ? 'LINK' : (strtoupper(MaterialFiles::extension($s)) ?: 'FILE'),
+                'sent'       => date('M j, Y', strtotime($s['submitted_at'])),
+                'sentAgo'    => Time::parse($s['submitted_at'])->humanize(),
+                'pill'       => $returned
+                    ? ['Returned', 'is-returned']
+                    : ($s['step'] === 'published' ? ['Published', 'is-published'] : ['In review', 'is-review']),
+                'status'     => match (true) {
+                    $returned                  => 'Returned by the ' . $this->stageName($s['returnedBy']) . '.',
+                    $s['step'] === 'published' => 'Published' . ($s['publishedAt'] ? ' on ' . date('M j, Y', strtotime($s['publishedAt'])) : '') . '. Every CICS student can now see it.',
+                    default                    => 'Waiting for ' . $steps[$s['step']][0] . '.',
+                },
+                'remarks'    => $returned ? (string) $s['rejection_reason'] : '',
+                'steps'      => array_map(static fn (string $key, int $i) => [
+                    'label' => $steps[$key][0],
+                    // done = passed, current = waiting here (or returned here), todo = not reached yet
+                    'state' => match (true) {
+                        $i < $at                                      => 'done',
+                        $i === $at && $returned                       => 'returned',
+                        $i === $at && $key === 'published'            => 'done',
+                        $i === $at                                    => 'current',
+                        default                                       => 'todo',
+                    },
+                ], $order, array_keys($order)),
+                'libraryUrl' => $s['step'] === 'published' ? base_url('student/search?q=' . rawurlencode($s['title'])) : null,
+            ];
+        }, $rows);
+
+        $count = count($items);
+        $in    = static fn (string $state) => count(array_filter($items, static fn ($i) => $i['state'] === $state));
+        $published = array_filter($items, static fn ($i) => $i['state'] === 'published');
+        $top       = null;
+        foreach ($published as $i) {
+            if ($i['likes'] > 0 && ($top === null || $i['likes'] > $top['likes'])) {
+                $top = $i;
+            }
         }
 
-        parse_str($parts['query'] ?? '', $query);
-        unset($query['share']);
+        return $this->page('student/submissions', [
+            'bgPage'    => 'search',
+            'title'     => 'My submissions',
+            'subtitle'  => $count === 0
+                ? 'Files you share show up here so you can follow their review.'
+                : $this->countLabel($count, 'file') . ' shared. Follow each one through the review.',
+            'crumbs'    => [['My submissions', null]],
+            'backUrl'   => base_url('student'),
+            'activeCat' => null,
+            'activeNav' => 'submissions',
+            'items'     => $items,
+            'stepNames' => array_column($steps, 0),
+            // Stat cards above the list
+            'stats'     => [
+                'shared'    => $count,
+                'published' => $in('published'),
+                'review'    => $in('review'),
+                'returned'  => $in('returned'),
+                'likes'     => array_sum(array_column($published, 'likes')),
+                'saves'     => array_sum(array_column($published, 'saves')),
+                'topTitle'  => $top['title'] ?? null,
+                'topLikes'  => $top['likes'] ?? 0,
+            ],
+        ], $categories);
+    }
 
-        return strtok($previous, '?') . ($query === [] ? '' : '?' . http_build_query($query));
+    /** Saved: the materials this student bookmarked. */
+    public function saved(): string
+    {
+        $sort       = $this->sortKey();
+        $categories = $this->materials->categorySummaries();
+        $files      = $this->materials->files(['savedBy' => (int) session()->get('user_id'), 'sort' => $sort]);
+
+        return $this->page('student/files', [
+            'bgPage'    => 'search',
+            'title'     => 'Saved',
+            'subtitle'  => $files === []
+                ? 'Tap the bookmark on any file to keep it here.'
+                : $this->countLabel(count($files), 'saved file'),
+            'crumbs'    => [['Saved', null]],
+            'backUrl'   => base_url('student'),
+            'activeCat' => null,
+            'activeNav' => 'saved',
+            'files'     => $this->presentFiles($files),
+            'sort'      => $sort,
+            'q'         => '',
+            'emptyText' => 'You have not saved any files yet. Tap the bookmark on a file to keep it here.',
+        ], $categories);
+    }
+
+    // ---------------------------------------------------------------- like / bookmark
+
+    /** Cookie holding a guest's random id, so a browser can like without an account. */
+    public const GUEST_COOKIE = 'nexus_guest';
+
+    /** Most likes / unlikes a guest (one IP address) may send per minute. */
+    private const GUEST_LIKES_PER_MINUTE = 30;
+
+    /**
+     * POST student/files/{id}/like: like or unlike a published material.
+     * Open to guests too (no account needed): their like is kept per browser.
+     */
+    public function like(int $id)
+    {
+        if (session()->get('isLoggedIn')) {
+            return $this->react('like', $id);
+        }
+
+        $this->fileOr404($id);
+
+        if (! service('throttler')->check(md5('guest-like-' . $this->request->getIPAddress()), self::GUEST_LIKES_PER_MINUTE, MINUTE)) {
+            return $this->request->isAJAX()
+                ? $this->response->setStatusCode(429)->setJSON(['error' => 'Too many likes at once. Wait a minute and try again.', 'csrf' => csrf_hash()])
+                : redirect()->to(base_url(Auth::safeNext(previous_url()) ?? 'student'))->with('error', 'Too many likes at once. Wait a minute and try again.');
+        }
+
+        $model = new InteractionModel();
+        $on    = $model->toggleGuestLike($this->guestKey(true), $id);
+
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON(['on' => $on, 'likes' => $model->likeCount($id), 'csrf' => csrf_hash()]);
+        }
+
+        return redirect()->to(base_url(Auth::safeNext(previous_url()) ?? 'student'))->withCookies();
+    }
+
+    /** This browser's guest id from its cookie; with $create, a new one is made (and the cookie set). */
+    private function guestKey(bool $create = false): ?string
+    {
+        $key = $this->request->getCookie(self::GUEST_COOKIE);
+        if (InteractionModel::isGuestKey($key)) {
+            return $key;
+        }
+        if (! $create) {
+            return null;
+        }
+
+        $key = bin2hex(random_bytes(16));
+        // A year; HttpOnly (scripts never need it); SameSite=Lax like the session cookie
+        $this->response->setCookie(self::GUEST_COOKIE, $key, YEAR, '', '/', '', null, true, 'Lax');
+
+        return $key;
+    }
+
+    /** POST student/files/{id}/save: bookmark or un-bookmark a published material. */
+    public function bookmark(int $id)
+    {
+        return $this->react('save', $id);
+    }
+
+    /**
+     * Toggles a like / bookmark. Answers JSON to the page's script (fetch),
+     * or goes back to the page when the form was sent without JavaScript.
+     */
+    private function react(string $kind, int $id)
+    {
+        $this->fileOr404($id); // published materials only
+
+        $model = new InteractionModel();
+        $on    = $model->toggle($kind, (int) session()->get('user_id'), $id);
+
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'on'    => $on,
+                'likes' => $model->likeCount($id),
+                'csrf'  => csrf_hash(), // tokens change after every POST
+            ]);
+        }
+
+        $back = Auth::safeNext(previous_url()) ?? 'student';
+
+        return redirect()->to(base_url($back));
     }
 
     // ---------------------------------------------------------------- helpers
 
     private function page(string $view, array $data, array $categories): string
     {
-        $roles   = session()->get('roles') ?? [];
-        $options = $this->materials->options();
+        $roles      = session()->get('roles') ?? [];
+        $isLoggedIn = (bool) session()->get('isLoggedIn');
+        // Where a guest goes to sign in and come back to this page
+        $here       = Auth::safeNext(uri_string() . (($q = $this->request->getUri()->getQuery()) !== '' ? '?' . $q : '')) ?? 'student';
 
         return view($view, $data + [
             'isHome'       => false,
+            'activeNav'    => null, // 'submissions' | 'saved' highlights that sidebar item
             'bgPage'       => 'home', // background pattern: home | section | year | subject | search
             'categories'   => array_map(fn (array $c) => $c + [
                 'color' => $this->color($c['id'], $c['name']),
                 'icon'  => config('Nexus')->sectionIcons[$c['name']] ?? 'fa-regular fa-folder',
             ], $categories),
             'searchQuery'  => $data['q'] ?? '',
-            // Share form
+            // "Share your notes" dialog: the upload form when signed in, otherwise "create an account first"
             'shareOpen'    => (bool) session()->getFlashdata('shareOpen') || $this->request->getGet('share') === '1',
-            'shareOptions' => $options,
-            'emailDomain'  => config('Nexus')->schoolEmailDomain,
+            'shareOptions' => $isLoggedIn ? $this->materials->options() : null,
+            'registerUrl'  => base_url('register?next=' . rawurlencode('student?share=1')),
+            'loginShareUrl' => base_url('login?next=' . rawurlencode('student?share=1')),
+            'loginUrl'     => base_url('login?next=' . rawurlencode($here)),
+            'registerHereUrl' => base_url('register?next=' . rawurlencode($here)), // "Sign in to save" → back to this page
             'allowedExt'   => MaterialFiles::ALLOWED_EXT,
             'maxMb'        => (int) (MaterialFiles::MAX_KB / 1024),
-            'isLoggedIn'   => (bool) session()->get('isLoggedIn'),
+            'isLoggedIn'   => $isLoggedIn,
+            'isContributor' => in_array(UserModel::CONTRIBUTOR, $roles, true),
             'firstName'    => (string) session()->get('first_name'),
             'lastName'     => (string) session()->get('last_name'),
             'email'        => (string) session()->get('email'),
@@ -307,7 +559,42 @@ class Student extends BaseController
         ]);
     }
 
-    /** Row from MaterialModel::files() → what the file list needs. */
+    /**
+     * Rows from MaterialModel::files() → what the file lists need, with like counts
+     * and whether the signed-in student liked / saved each one.
+     */
+    private function presentFiles(array $rows): array
+    {
+        $userId = session()->get('isLoggedIn') ? (int) session()->get('user_id') : null;
+        $react  = (new InteractionModel())->forMaterials(
+            array_map(static fn ($f) => (int) $f['material_id'], $rows),
+            $userId,
+            $userId === null ? $this->guestKey() : null
+        );
+
+        return array_map(function (array $f) use ($react) {
+            $id = (int) $f['material_id'];
+
+            return $this->presentFile($f) + [
+                'likes'   => $react['likes'][$id] ?? 0,
+                'liked'   => isset($react['liked'][$id]),
+                'saved'   => isset($react['saved'][$id]),
+                'likeUrl' => base_url('student/files/' . $id . '/like'),
+                'saveUrl' => base_url('student/files/' . $id . '/save'),
+            ];
+        }, $rows);
+    }
+
+    /** approvals.approval_stage → how it reads in a sentence ("Returned by the …"). */
+    private function stageName(?string $stage): string
+    {
+        return match ($stage) {
+            'Technical Committee', null => 'Technical Committee',
+            default                     => $stage,
+        };
+    }
+
+    /** One row from MaterialModel::files() → what the file list needs. */
     private function presentFile(array $f): array
     {
         $year    = $f['year_level_name'] ?? 'All years';
@@ -328,7 +615,10 @@ class Student extends BaseController
             'ago'      => $f['created_at'] ? Time::parse($f['created_at'])->humanize() : '',
             'color'    => $this->color((int) $f['category_id'], $f['category_name']),
             'preview'  => $preview,
-            'viewUrl'  => base_url('student/files/' . (int) $f['material_id'] . '/view'),
+            // Everything previewable (pictures too) goes through the viewer page, which draws the SR code watermark
+            'viewUrl'  => $preview === 'link' || $preview === 'none'
+                ? base_url('student/files/' . (int) $f['material_id'] . '/view')
+                : base_url('student/files/' . (int) $f['material_id'] . '/preview?embed=1'),
             'downloadUrl' => base_url('student/files/' . (int) $f['material_id'] . '/download'),
         ];
     }

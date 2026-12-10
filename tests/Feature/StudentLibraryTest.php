@@ -89,10 +89,20 @@ final class StudentLibraryTest extends NexusTestCase
         $subject = $this->createSubject('Data Structures', 'IT-211');
         $this->materialsForEveryStatus(['category_id' => $cat, 'year_level_id' => $year, 'subject_id' => $subject]);
 
+        // The section shows folders only: "All files" first, then every year level (empty ones too)
         $category = $this->get("student/folder/{$cat}");
         $category->assertOK();
-        $category->assertSee('2nd year');
-        $category->assertSee('2 files');
+        $body = $category->getBody();
+        $this->assertLessThan(strpos($body, '1st year'), strpos($body, 'All files'));
+        $this->assertLessThan(strpos($body, '2nd year'), strpos($body, '1st year'));
+        $category->assertSee('4th year');
+        $category->assertSee('2 files · 1 subject');
+        $this->assertStringNotContainsString('Published Reviewer', $body);
+
+        // The "All files" folder lists every published file
+        $allFiles = $this->get("student/folder/{$cat}/files");
+        $allFiles->assertOK();
+        $this->assertOnlyPublishedShown($allFiles->getBody());
 
         $yearPage = $this->get("student/folder/{$cat}/{$year}");
         $yearPage->assertOK();
@@ -109,7 +119,10 @@ final class StudentLibraryTest extends NexusTestCase
         $this->createMaterial(['title' => 'No Year No Subject', 'category_id' => $cat]);
         $this->createMaterial(['title' => 'First Year File', 'category_id' => $cat, 'year_level_id' => $this->yearId('1st year')]);
 
-        $this->get("student/folder/{$cat}")->assertSee('All years');
+        // "All files" lists both, with or without a year level
+        $all = $this->get("student/folder/{$cat}/files")->getBody();
+        $this->assertStringContainsString('No Year No Subject', $all);
+        $this->assertStringContainsString('First Year File', $all);
         $this->get("student/folder/{$cat}/all")->assertSee('General');
 
         $general = $this->get("student/folder/{$cat}/all/general")->getBody();

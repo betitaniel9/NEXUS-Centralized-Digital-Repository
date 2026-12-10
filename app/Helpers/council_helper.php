@@ -27,14 +27,15 @@ if (! function_exists('submission_step')) {
         return match ($status) {
             'Pending Review',
             'Under Technical Review' => ['label' => 'Committee Review',    'class' => 'pill-amber', 'group' => 'review'],
-            'Pending Secretary'      => ['label' => 'Secretary',           'class' => 'pill-blue',  'group' => 'approval'],
-            'Pending Vice President' => ['label' => 'Vice President',      'class' => 'pill-blue',  'group' => 'approval'],
-            'Pending President'      => ['label' => 'President',           'class' => 'pill-blue',  'group' => 'approval'],
+            'Pending Secretary'      => ['label' => 'Secretary / VP',      'class' => 'pill-blue',  'group' => 'approval'],
+            'Pending Vice President' => ['label' => 'Vice President',      'class' => 'pill-blue',  'group' => 'approval'], // old flow, no longer used
+            'Pending President'      => ['label' => 'President / Advisor', 'class' => 'pill-blue',  'group' => 'approval'],
             'Approved'               => ['label' => 'Ready to Publish',    'class' => 'pill-teal',  'group' => 'approval'],
             'Published'              => ['label' => 'Published',           'class' => 'pill-green', 'group' => 'published'],
             'Rejected',
             'Revision Required'      => ['label' => 'Returned to Student', 'class' => 'pill-red',   'group' => 'returned'],
-            default                  => ['label' => $status,               'class' => 'pill-gray',  'group' => 'other'],
+            'Archived'               => ['label' => 'Archived',            'class' => 'pill-gray',  'group' => 'other'], // removed in the semester review
+            default                 => ['label' => $status,               'class' => 'pill-gray',  'group' => 'other'],
         };
     }
 }
@@ -85,6 +86,26 @@ if (! function_exists('week_range_label')) {
         }
 
         return date('j', $start) . '–' . date('j F Y', $end);
+    }
+}
+
+if (! function_exists('ago_label')) {
+    /**
+     * How long ago, from minutes worked out by the database: 'Just now', '5 minutes ago', '3 hours ago',
+     * 'Yesterday', '4 days ago', then the date ('Nov 7') after a week.
+     */
+    function ago_label(int $minutes, ?string $date = null): string
+    {
+        $minutes = max(0, $minutes);
+
+        return match (true) {
+            $minutes < 1         => 'Just now',
+            $minutes < 60        => $minutes . ' ' . ($minutes === 1 ? 'minute' : 'minutes') . ' ago',
+            $minutes < 60 * 24   => ($h = intdiv($minutes, 60)) . ' ' . ($h === 1 ? 'hour' : 'hours') . ' ago',
+            $minutes < 60 * 48   => 'Yesterday',
+            $minutes < 60 * 24 * 7 => intdiv($minutes, 60 * 24) . ' days ago',
+            default              => short_date($date),
+        };
     }
 }
 
@@ -140,10 +161,35 @@ if (! function_exists('partial')) {
     }
 }
 
+if (! function_exists('file_icon')) {
+    /**
+     * Font Awesome icon + colour group for a file type ('pdf', 'DOCX', 'link', …).
+     * 'class' is the full icon class (style + glyph); 'kind' drives the colour (data-kind="…").
+     *
+     * @return array{class: string, kind: string}
+     */
+    function file_icon(?string $type): array
+    {
+        $type = strtolower(trim((string) $type));
+
+        return match (true) {
+            $type === 'pdf'                                             => ['class' => 'fa-regular fa-file-pdf',        'kind' => 'pdf'],
+            in_array($type, ['doc', 'docx', 'odt', 'rtf'], true)        => ['class' => 'fa-regular fa-file-word',       'kind' => 'doc'],
+            in_array($type, ['ppt', 'pptx', 'odp'], true)               => ['class' => 'fa-regular fa-file-powerpoint', 'kind' => 'ppt'],
+            in_array($type, ['xls', 'xlsx', 'csv', 'ods'], true)        => ['class' => 'fa-regular fa-file-excel',      'kind' => 'xls'],
+            in_array($type, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true) => ['class' => 'fa-regular fa-file-image',     'kind' => 'img'],
+            in_array($type, ['zip', 'rar', '7z'], true)                 => ['class' => 'fa-regular fa-file-zipper',     'kind' => 'zip'],
+            in_array($type, ['txt', 'md'], true)                        => ['class' => 'fa-regular fa-file-lines',      'kind' => 'other'],
+            $type === 'link' || $type === 'url'                         => ['class' => 'fa-solid fa-link',              'kind' => 'link'], // no regular "link" glyph in FA Free
+            default                                                     => ['class' => 'fa-regular fa-file',            'kind' => 'other'],
+        };
+    }
+}
+
 if (! function_exists('review_pill')) {
     /**
      * Where a committee upload is in the approval flow (submissions.submission_status → pill).
-     * Committee → Secretary → Vice President → President → Published.
+     * Committee → Secretary or Vice President → President or Advisor → Published.
      *
      * @return array{label: string, class: string}
      */
@@ -153,13 +199,14 @@ if (! function_exists('review_pill')) {
             'Published'              => ['label' => 'Published',             'class' => 'pill-soft-green'],
             'Pending Review',
             'Under Technical Review' => ['label' => 'With Committee',        'class' => 'pill-soft-blue'],
-            'Pending Secretary'      => ['label' => 'With Secretary',        'class' => 'pill-soft-amber'],
-            'Pending Vice President' => ['label' => 'With Vice President',   'class' => 'pill-soft-amber'],
-            'Pending President'      => ['label' => 'With President',        'class' => 'pill-soft-amber'],
+            'Pending Secretary'      => ['label' => 'With Secretary / VP',    'class' => 'pill-soft-amber'],
+            'Pending Vice President' => ['label' => 'With Vice President',   'class' => 'pill-soft-amber'], // old flow, no longer used
+            'Pending President'      => ['label' => 'With President / Advisor', 'class' => 'pill-soft-amber'],
             'Approved'               => ['label' => 'Approved',              'class' => 'pill-soft-blue'],
             'Revision Required',
             'Rejected'               => ['label' => 'Returned',              'class' => 'pill-soft-red'],
-            default                  => ['label' => $status,                 'class' => 'pill-gray'],
+            'Archived'               => ['label' => 'Archived',              'class' => 'pill-gray'],
+            default                 => ['label' => $status,                 'class' => 'pill-gray'],
         };
     }
 }

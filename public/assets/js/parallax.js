@@ -243,7 +243,7 @@
 
     playOnView(how, 'how-animate', 0.3, typeSearch, stopTyping);
 
-    // ---- Quality check: stages light up, the "4" counts up with them, then PUBLISHED is stamped ----
+    // ---- Quality check: stages light up, the "3" counts up with them, then PUBLISHED is stamped ----
     const four = document.querySelector('.qc-four');
     let countTimers = [];
 
@@ -252,7 +252,7 @@
         countTimers.forEach(clearTimeout);
         four.textContent = '0';
         // same timing as each stage lighting up (i × 0.45s + 0.3s)
-        countTimers = [1, 2, 3, 4].map(n => setTimeout(() => {
+        countTimers = [1, 2, 3].map(n => setTimeout(() => {
             four.textContent = n;
             four.classList.remove('is-bumping');
             void four.offsetWidth; // restart the bump animation
@@ -262,7 +262,7 @@
 
     function resetCount() {
         countTimers.forEach(clearTimeout);
-        if (four) four.textContent = '4';
+        if (four) four.textContent = '3';
     }
 
     playOnView(document.querySelector('.qc-section'), 'qc-animate', 0.3, countUp, resetCount);

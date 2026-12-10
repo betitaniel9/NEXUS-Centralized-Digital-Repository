@@ -9,6 +9,7 @@ $asset = static fn (string $path) => base_url($path) . '?v=' . @filemtime(FCPATH
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= esc($pageTitle) ?> | NEXUS Centralized Digital Repository</title>
+<?= view('partials/favicon') ?>
 
 <!-- Left-side photo: start downloading it first so it's ready before the page paints -->
 <link rel="preload" as="image" href="<?= base_url('assets/images/Hostel-pic-auth.jpg') ?>" fetchpriority="high">
