@@ -59,8 +59,14 @@ class MaterialFiles
             mkdir($dir, 0775, true);
         }
 
-        $file->move($dir, $file->getRandomName());
-        $name = $file->getName(); // the name it was actually saved under
+        if (ENVIRONMENT === 'testing' && ! is_uploaded_file($file->getTempName())) {
+            // Tests fake $_FILES, and PHP only moves real HTTP uploads: copy it instead
+            $name = $file->getRandomName();
+            copy($file->getTempName(), $dir . '/' . $name);
+        } else {
+            $file->move($dir, $file->getRandomName());
+            $name = $file->getName(); // the name it was actually saved under
+        }
 
         if (! is_file($dir . '/' . $name)) {
             throw new \RuntimeException('The uploaded file was not saved to ' . self::DIR . '.');
@@ -78,19 +84,6 @@ class MaterialFiles
     public static function isMissing(array $material): bool
     {
         return self::externalUrl($material) === null && self::localPath($material) === null;
-    }
-
-    /** Fields for a material that is only a web link. */
-    public static function forLink(string $url, string $title): array
-    {
-        $base = basename((string) parse_url($url, PHP_URL_PATH));
-
-        return [
-            'file_name' => mb_substr($base !== '' && $base !== '/' ? $base : $title, 0, 255),
-            'file_path' => mb_substr($url, 0, 500),
-            'file_type' => 'link',
-            'file_size' => 0,
-        ];
     }
 
     /** Deletes a stored file (used when saving the database row fails). */

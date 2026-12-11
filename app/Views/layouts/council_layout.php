@@ -8,25 +8,49 @@ $isCommittee = $roleName === 'Technical Committee';
 // committee.css also holds the shared dialog / form styles; pages with pop-ups pass 'useModals' => true
 $needsModalCss = $isCommittee || ! empty($useModals);
 
+// Sidebar, in groups: group label => [url => [label, icon, hint]]
 // Technical Committee has its own workspace; every other SC role shares the approval pages.
 $nav = $isCommittee
     ? [
-        'dashboard'       => ['Dashboard',       'fa-table-cells-large'],
-        'review'          => ['Review',          'fa-clipboard-check'],
-        'my-sections'     => ['My sections',     'fa-folder'],
-        'semester-review' => ['Semester review', 'fa-list-check'],
+        'Overview' => [
+            'dashboard' => ['Dashboard', 'fa-table-cells-large', 'Your queue and sections at a glance'],
+        ],
+        'Your work' => [
+            'review'      => ['Review queue',  'fa-clipboard-check', 'Check what students shared'],
+            'my-sections' => ['Library files', 'fa-folder-open',     'Add, edit and organize files'],
+        ],
+        'Upkeep' => [
+            'semester-review' => ['Semester review', 'fa-list-check', 'Fix links, clear old files'],
+        ],
     ]
     : [
-        'dashboard'   => ['Dashboard',   'fa-table-cells-large'],
-        'submissions' => ['Submissions', 'fa-file-signature'],
-        'approval'    => ['Approval',    'fa-certificate'],
-        'repository'  => ['Repository',  'fa-box-archive'],
+        'Overview' => [
+            'dashboard' => ['Dashboard', 'fa-table-cells-large', 'How the library is doing'],
+        ],
+        'Your work' => [
+            'approval' => ['Approvals', 'fa-certificate', 'Files waiting for your decision'],
+        ],
+        'Track' => [
+            'submissions' => ['Submissions', 'fa-route',       'Where every file is in the flow'],
+            'repository'  => ['Repository',  'fa-box-archive', 'Every file in the library'],
+        ],
     ];
 
-// User management: Advisor only (UserModel::USER_MANAGER)
+// User management: Adviser only (UserModel::USER_MANAGER)
 if (! empty($canManageUsers)) {
-    $nav['users'] = ['User Management', 'fa-users-gear'];
+    $nav['Admin'] = ['users' => ['User management', 'fa-users-gear', 'Council accounts and roles']];
 }
+
+$navCounts ??= [];
+
+// "How a file gets published": the four steps, with this user's step marked
+$flowSteps = [
+    'review'    => ['Committee review',    'fa-clipboard-check'],
+    'officer'   => ['Secretary / VP',      'fa-signature'],
+    'final'     => ['President / Adviser', 'fa-stamp'],
+    'published' => ['Published',           'fa-book-open-reader'],
+];
+$flowStep ??= null;
 
 $roleLabel = strtoupper($isCommittee ? 'Committee' : $roleName);
 $userName  = trim((string) ($firstName ?? '')) ?: 'Council member';
@@ -54,7 +78,8 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
 </head>
 <body class="sc">
     <a href="#scContent" class="sc-skip">Skip to content</a>
-    <?= view('partials/flash') ?>
+    <!-- Regions marked data-sc-region are swapped by council-nav.js (no full page reload) -->
+    <div id="scFlash" data-sc-region><?= view('partials/flash') ?></div>
 
     <!-- Phone / tablet top bar -->
     <header class="sc-topbar">
@@ -80,13 +105,22 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
         </div>
 
         <nav class="sc-nav" aria-label="Student Council">
-            <?php foreach ($nav as $key => [$label, $icon]): ?>
-                <a href="<?= base_url($key) ?>"
-                   class="sc-nav-item<?= $active === $key ? ' active' : '' ?>"
-                   <?= $active === $key ? 'aria-current="page"' : '' ?>>
-                    <i class="fa-solid <?= $icon ?>" aria-hidden="true"></i>
-                    <span><?= $label ?></span>
-                </a>
+            <?php foreach ($nav as $group => $items): ?>
+                <p class="sc-nav-group" aria-hidden="true"><?= esc($group) ?></p>
+                <?php foreach ($items as $key => [$label, $icon, $hint]): $count = (int) ($navCounts[$key] ?? 0); ?>
+                    <a href="<?= base_url($key) ?>"
+                       class="sc-nav-item<?= $active === $key ? ' active' : '' ?>"
+                       <?= $active === $key ? 'aria-current="page"' : '' ?>>
+                        <i class="fa-solid <?= $icon ?>" aria-hidden="true"></i>
+                        <span class="sc-nav-text">
+                            <span class="sc-nav-label"><?= esc($label) ?></span>
+                            <span class="sc-nav-hint"><?= esc($hint) ?></span>
+                        </span>
+                        <?php if ($count > 0): ?>
+                            <span class="sc-nav-badge"><?= $count > 99 ? '99+' : $count ?><span class="visually-hidden"> waiting</span></span>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
             <?php endforeach; ?>
         </nav>
 
@@ -118,7 +152,7 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
         </div>
     </aside>
 
-    <main class="sc-main" id="scContent" tabindex="-1">
+    <main class="sc-main" id="scContent" tabindex="-1" data-sc-region>
         <!-- Role banner -->
         <header class="sc-banner">
             <div class="sc-banner-text">
@@ -130,19 +164,41 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
                 <span class="sc-banner-role"><?= esc($roleLabel) ?></span>
                 <span class="sc-banner-college">college of informatics and computing science</span>
             </div>
+
+            <?php if ($flowStep !== null): ?>
+                <!-- How a file gets published, with this user's step marked -->
+                <div class="sc-flow" aria-label="How a file gets published">
+                    <p class="sc-flow-title">
+                        How a file gets published
+                        <span><?= $flowStep === 'all' ? '· Admin: you can act at any step' : '· your step is marked' ?></span>
+                    </p>
+                    <ol class="sc-flow-steps">
+                        <?php foreach ($flowSteps as $key => [$label, $icon]): $mine = $flowStep === $key; ?>
+                            <li class="sc-flow-step<?= $mine ? ' is-mine' : '' ?>"<?= $mine ? ' aria-current="step"' : '' ?>>
+                                <span class="sc-flow-dot" aria-hidden="true"><i class="fa-solid <?= $icon ?>"></i></span>
+                                <span class="sc-flow-label"><?= esc($label) ?><?php if ($mine): ?><em>You</em><?php endif; ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                </div>
+            <?php endif; ?>
         </header>
 
         <?= $this->renderSection('content') ?>
     </main>
 
     <!-- Pop-up dialogs (kept outside <main> so the page behind can be dimmed) -->
-    <?= $this->renderSection('modals') ?>
+    <div id="scModals" data-sc-region><?= $this->renderSection('modals') ?></div>
+
+    <!-- File preview pop-up, shared by every SC page (opened from [data-file-preview]) -->
+    <?= view('partials/file_preview') ?>
 
     <script src="<?= base_url('assets/js/council.js') . '?v=' . filemtime(FCPATH . 'assets/js/council.js') ?>"></script>
     <?php if ($isCommittee): ?>
         <script src="<?= base_url('assets/js/committee.js') . '?v=' . filemtime(FCPATH . 'assets/js/committee.js') ?>"></script>
     <?php endif; ?>
-    <?= $this->renderSection('scripts') ?>
+    <div id="scPageScripts" data-sc-region><?= $this->renderSection('scripts') ?></div>
     <script src="<?= base_url('assets/js/council-fx.js') . '?v=' . filemtime(FCPATH . 'assets/js/council-fx.js') ?>"></script>
+    <script src="<?= base_url('assets/js/council-nav.js') . '?v=' . filemtime(FCPATH . 'assets/js/council-nav.js') ?>"></script>
 </body>
 </html>

@@ -166,13 +166,13 @@ final class CommitteeTest extends NexusTestCase
         return $overrides + [
             'title'      => 'SQL Cheat Sheet',
             'section_id' => (string) $this->categoryId('Programming Cheat Sheets'),
-            'link'       => 'https://drive.google.com/file/d/123/sql.pdf',
         ];
     }
 
-    public function testUploadingALinkSendsItToTheSecretary(): void
+    public function testUploadingAFileSendsItToTheSecretary(): void
     {
         $subject = $this->createSubject();
+        $this->fakePdfUpload('file', 'sql.pdf');
         $result  = $this->post('my-sections/upload', $this->upload([
             'year_level_id' => (string) $this->yearId('3rd year'),
             'subject_id'    => (string) $subject,
@@ -183,9 +183,10 @@ final class CommitteeTest extends NexusTestCase
 
         $m = $this->db->table('materials')->get()->getRowArray();
         $this->assertSame('SQL Cheat Sheet', $m['title']);
-        $this->assertSame('link', $m['file_type']);
+        $this->assertSame('pdf', $m['file_type']);
         $this->assertSame('sql.pdf', $m['file_name']);
-        $this->assertSame('https://drive.google.com/file/d/123/sql.pdf', $m['file_path']);
+        $this->assertStringStartsWith('uploads/materials/', $m['file_path']);
+        $this->assertFileExists(WRITEPATH . $m['file_path'], 'the file itself is stored');
         $this->assertSame($this->yearId('3rd year'), (int) $m['year_level_id']);
         $this->assertSame($subject, (int) $m['subject_id']);
         $this->assertSame($this->member['user_id'], (int) $m['uploaded_by']);
@@ -198,6 +199,7 @@ final class CommitteeTest extends NexusTestCase
 
     public function testUploadWithoutYearOrSubjectGoesToAllYearsGeneral(): void
     {
+        $this->fakePdfUpload();
         $this->post('my-sections/upload', $this->upload(['year_level_id' => '', 'subject_id' => '']));
 
         $m = $this->db->table('materials')->get()->getRowArray();
@@ -214,10 +216,8 @@ final class CommitteeTest extends NexusTestCase
             'unknown section'   => [['section_id' => '99999'], 'Section'],
             'unknown year'      => [['year_level_id' => '99999'], 'Year level'],
             'unknown subject'   => [['subject_id' => '99999'], 'Subject'],
-            'no file or link'   => [['link' => ''], 'Choose a file to upload'],
-            'not a url'         => [['link' => 'drive.google.com/abc'], 'must start with http'],
-            'javascript url'    => [['link' => 'javascript:alert(1)'], 'must start with http'],
-            'ftp url'           => [['link' => 'ftp://example.com/a.pdf'], 'must start with http'],
+            'no file'           => [[], 'Choose a file to upload'],
+            'a link is ignored' => [['link' => 'https://drive.google.com/file/d/123/view'], 'Choose a file to upload'],
         ];
     }
 
@@ -242,7 +242,7 @@ final class CommitteeTest extends NexusTestCase
     public function testDisallowedFileTypesAreRejected(string $name): void
     {
         $this->fakeUpload('file', $name);
-        $this->post('my-sections/upload', $this->upload(['link' => '']));
+        $this->post('my-sections/upload', $this->upload());
 
         $this->assertFlash('error', 'files can be uploaded');
         $this->assertSame(0, $this->countRows('materials'));
@@ -483,7 +483,7 @@ final class CommitteeTest extends NexusTestCase
 
     // ---------------------------------------------------------------- semester review
 
-    /** A material whose stored file is gone (= a broken link in the semester review). */
+    /** A material whose stored file is gone (= a missing file in the semester review). */
     private function brokenMaterial(string $title = 'Broken Notes'): array
     {
         return $this->createMaterial(['title' => $title, 'file_path' => 'uploads/materials/gone_' . uniqid() . '.pdf']);
@@ -496,7 +496,6 @@ final class CommitteeTest extends NexusTestCase
 
     public function testSemesterPageListsRealTasks(): void
     {
-        config('Nexus')->verifyLinks = false;
         $this->brokenMaterial('Broken Notes');
         $this->oldMaterial('Ancient Notes');
 
@@ -505,48 +504,51 @@ final class CommitteeTest extends NexusTestCase
         $page->assertSee(\App\Libraries\SemesterReview::term()['label']);
         $page->assertSee('Broken Notes');
         $page->assertSee('File missing on the server');
+        $page->assertSee('Missing files to replace');
         $page->assertSee('Ancient Notes');
     }
 
-    public function testFixLinkSavesAWorkingLinkAndCompletesTheTask(): void
+    public function testReplacingAMissingFileStoresTheUploadAndCompletesTheTask(): void
     {
-        config('Nexus')->verifyLinks = false;
         $m = $this->brokenMaterial('Broken Notes');
 
-        $this->post("semester-review/link/{$m['material_id']}", ['link' => 'https://drive.google.com/file/d/new/view']);
+        $this->fakePdfUpload('file', 'fixed.pdf');
+        $this->post("semester-review/file/{$m['material_id']}");
 
-        $this->assertFlash('success', 'now has a working download link');
+        $this->assertFlash('success', 'has its file back');
         $row = $this->db->table('materials')->where('material_id', $m['material_id'])->get()->getRowArray();
-        $this->assertSame('https://drive.google.com/file/d/new/view', $row['file_path']);
-        $this->assertSame('link', $row['file_type']);
+        $this->assertSame('Broken Notes', $row['title'], 'the material keeps its title');
+        $this->assertSame('pdf', $row['file_type']);
+        $this->assertStringStartsWith('uploads/materials/', $row['file_path']);
+        $this->assertFileExists(WRITEPATH . $row['file_path']);
+        $this->assertFalse(\App\Libraries\MaterialFiles::isMissing($row));
         $this->assertSame(1, $this->countRows('semester_tasks', ['task' => 'link', 'material_id' => $m['material_id']]));
+        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'material_file_replaced']));
 
         // Still listed for this semester, as done
-        $this->assertStringContainsString('New download link saved', $this->actAs($this->member)->get('semester-review')->getBody());
+        $this->assertStringContainsString('Replacement file uploaded', $this->actAs($this->member)->get('semester-review')->getBody());
     }
 
-    public static function badLinks(): array
+    public function testReplacingNeedsAnAllowedFile(): void
     {
-        return ['empty' => [''], 'not a url' => ['drive link'], 'ftp' => ['ftp://files.example.com/a.pdf']];
-    }
-
-    /** @dataProvider badLinks */
-    public function testFixLinkNeedsAWebAddress(string $link): void
-    {
-        config('Nexus')->verifyLinks = false;
         $m = $this->brokenMaterial();
 
-        $this->post("semester-review/link/{$m['material_id']}", ['link' => $link]);
+        $this->post("semester-review/file/{$m['material_id']}");
+        $this->assertFlash('error', 'File not replaced');
 
-        $this->assertFlash('error', 'Link not saved');
+        $this->fakeUpload('file', 'virus.exe');
+        $this->post("semester-review/file/{$m['material_id']}");
+        $this->assertFlash('error', 'files can be uploaded');
+
         $this->assertSame(0, $this->countRows('semester_tasks'));
     }
 
-    public function testFixLinkOnlyForMissingFiles(): void
+    public function testReplacingOnlyForMissingFiles(): void
     {
-        $m = $this->createMaterial(); // a working Google Drive link
+        $m = $this->createMaterial(['file_path' => $this->storedFile('pdf')]);
 
-        $this->post("semester-review/link/{$m['material_id']}", ['link' => 'https://example.com/a.pdf']);
+        $this->fakePdfUpload();
+        $this->post("semester-review/file/{$m['material_id']}");
 
         $this->assertFlash('error', 'already opens');
     }

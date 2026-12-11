@@ -6,13 +6,13 @@ use App\Models\UserModel;
 use CodeIgniter\HTTP\RedirectResponse;
 
 /**
- * "Users" page of the SC side: the Advisor (UserModel::USER_MANAGER) manages accounts and roles.
+ * "Users" page of the SC side: the Adviser (UserModel::USER_MANAGER) manages accounts and roles.
  * Routes are protected by the 'auth:users' filter.
  *
  * Rules:
  * - Only roles in UserModel::MANAGEABLE_ROLES can be given or removed (never Admin).
  * - Admin accounts can't be edited here.
- * - The Advisor can't take the Advisor role away from themselves (so someone can always manage users).
+ * - The Adviser can't take the Adviser role away from themselves (so someone can always manage users).
  * - A user left with no roles becomes a Student.
  */
 class Users extends CouncilController
@@ -241,7 +241,7 @@ class Users extends CouncilController
         return redirect()->to(base_url('users'))->with('success', $name . "'s account was deleted.");
     }
 
-    /** @return list<string> Posted roles[] limited to the ones the Advisor may give, in a fixed order. */
+    /** @return list<string> Posted roles[] limited to the ones the Adviser may give, in a fixed order. */
     private function postedRoles(): array
     {
         $posted = array_map('strval', (array) $this->request->getPost('roles'));

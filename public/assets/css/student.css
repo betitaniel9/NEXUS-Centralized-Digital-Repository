@@ -303,7 +303,7 @@ body.lib {
 /* Account menu */
 .lib-user { position: relative; }
 
-.lib-avatar {
+.lib .lib-avatar { /* ".lib" beats ".lib button { color: inherit }" so the initials stay white */
     display: grid;
     place-items: center;
     width: 40px;
@@ -316,7 +316,7 @@ body.lib {
     font-size: 13px;
     cursor: pointer;
 }
-.lib-avatar:hover { background: var(--primary-mid); }
+.lib .lib-avatar:hover { background: var(--primary-mid); }
 
 .lib-user-menu {
     position: absolute;
@@ -2258,3 +2258,209 @@ html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s bac
     cursor: pointer;
 }
 .lib .lib-side-logout .lib-side-item:hover { background: rgba(224, 72, 72, 0.28); color: #fff; }
+
+/* =========================================================
+   Folders inside a repository: real folder shapes
+   tab (label) · back panel · paper sheets (one per file, max 3) · front flap
+   Colours come from the repository's c1–c8 class (--f, --f-soft, --f-bg).
+   ========================================================= */
+.fgroup + .fgroup { margin-top: 26px; }
+
+.fgroup-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: 14px !important;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+}
+.fgroup-title span { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+
+.fgrid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 22px 18px;
+}
+.fgrid-feature { grid-template-columns: minmax(0, 1fr); }
+
+.fcard {
+    --back: color-mix(in srgb, var(--f, #45535f) 30%, var(--f-soft, #d5dce3));
+    position: relative;
+    display: block;
+    height: 100%;
+    padding-top: 22px;
+    perspective: 900px;
+    color: var(--text);
+    outline: none;
+}
+
+/* Tab sticking out of the top-left corner */
+.fcard-tab {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    max-width: 70%;
+    height: 30px;
+    padding: 6px 30px 0 14px;
+    overflow: hidden;
+    border-radius: 12px 0 0 0;
+    background: var(--back);
+    color: color-mix(in srgb, var(--f, #45535f) 85%, #000);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 100%, 0 100%);
+}
+
+/* Back panel of the folder */
+.fcard-back {
+    position: absolute;
+    inset: 22px 0 0;
+    border-radius: 0 16px 18px 18px;
+    background: var(--back);
+}
+
+/* Paper sheets peeking out of the folder */
+.fcard-papers {
+    position: absolute;
+    inset: 30px 14px auto;
+    height: 60px;
+}
+.fcard-papers i {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: 6px;
+    background:
+        repeating-linear-gradient(180deg, transparent 0 9px, rgba(12, 51, 71, .07) 9px 10px) 12px 12px / calc(100% - 24px) 100% no-repeat,
+        #ffffff;
+    box-shadow: 0 1px 3px rgba(12, 51, 71, .15);
+    transition: transform .35s var(--ease-out, ease);
+}
+.fcard-papers i:nth-child(1) { transform: rotate(-3deg) translateY(2px); }
+.fcard-papers i:nth-child(2) { transform: rotate(2deg) translate(6px, -2px); }
+.fcard-papers i:nth-child(3) { transform: rotate(-1deg) translate(-4px, -5px); }
+.fcard[data-papers="1"] .fcard-papers i:nth-child(-n+1),
+.fcard[data-papers="2"] .fcard-papers i:nth-child(-n+2),
+.fcard[data-papers="3"] .fcard-papers i:nth-child(-n+3) { display: block; }
+
+/* Front flap: the part with the text */
+.fcard-front {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 150px;
+    margin-top: 28px;
+    padding: 16px 18px 14px;
+    border: 1px solid color-mix(in srgb, var(--f, #45535f) 14%, transparent);
+    border-radius: 14px 14px 18px 18px;
+    background: linear-gradient(170deg, var(--f-soft, #d5dce3) 0%, var(--f-bg, #eef2f5) 55%, #ffffff 100%);
+    box-shadow: 0 -2px 0 rgba(255, 255, 255, .6) inset, 0 8px 18px -10px rgba(12, 51, 71, .35);
+    transform-origin: 50% 100%;
+    transition: transform .35s var(--ease-out, ease), box-shadow .35s var(--ease-out, ease);
+}
+
+.fcard-big {
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -1px;
+    color: var(--f, #45535f);
+}
+
+.fcard-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--f, #45535f);
+    color: #ffffff;
+    font-size: 17px;
+}
+
+.fcard-name {
+    margin-top: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text);
+}
+
+.fcard-meta {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.fcard-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.fcard-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--f, #45535f);
+}
+.fcard-open i { transition: transform .25s var(--ease-out, ease); }
+.fcard-empty { color: var(--muted); font-weight: 500; font-style: italic; }
+
+/* Hover / keyboard focus: the flap tips open and the papers rise */
+.fcard:hover .fcard-front,
+.fcard:focus-visible .fcard-front {
+    transform: rotateX(-16deg);
+    box-shadow: 0 -2px 0 rgba(255, 255, 255, .6) inset, 0 18px 26px -12px rgba(12, 51, 71, .45);
+}
+.fcard:hover .fcard-papers i:nth-child(1) { transform: rotate(-5deg) translateY(-10px); }
+.fcard:hover .fcard-papers i:nth-child(2) { transform: rotate(4deg) translate(8px, -16px); }
+.fcard:hover .fcard-papers i:nth-child(3) { transform: rotate(-2deg) translate(-6px, -22px); }
+.fcard:hover .fcard-open i { transform: translateX(4px); }
+.fcard:focus-visible .fcard-front { outline: 3px solid var(--f, #45535f); outline-offset: 3px; }
+
+/* Empty folder: faded, no papers, no flap animation */
+.fcard.is-empty { filter: saturate(.25); opacity: .72; }
+.fcard.is-empty:hover .fcard-front { transform: none; }
+.fcard.is-empty .fcard-front { background: linear-gradient(170deg, var(--f-bg, #eef2f5), #ffffff); }
+
+/* "All files": one wide folder, laid out in a row */
+.fcard.is-all .fcard-front {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "icon name foot" "icon meta foot";
+    align-items: center;
+    gap: 2px 16px;
+    min-height: 0;
+    padding: 18px 22px;
+}
+.fcard.is-all .fcard-icon { grid-area: icon; width: 52px; height: 52px; font-size: 22px; border-radius: 14px; }
+.fcard.is-all .fcard-name { grid-area: name; margin: 0; font-size: 17px; align-self: end; }
+.fcard.is-all .fcard-meta { grid-area: meta; align-self: start; }
+.fcard.is-all .fcard-foot { grid-area: foot; margin: 0; padding: 9px 16px; border-radius: 999px; background: var(--f, #45535f); }
+.fcard.is-all .fcard-open { color: #ffffff; }
+.fcard.is-all .fcard-papers { inset: 30px auto auto 24px; width: min(260px, 40%); }
+.fcard.is-all:hover .fcard-front { transform: rotateX(-8deg); }
+
+@media (max-width: 640px) {
+    .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+    .fgrid.fgrid-feature { grid-template-columns: minmax(0, 1fr); }
+    .fcard-front { min-height: 128px; padding: 12px 13px; }
+    .fcard-big { font-size: 30px; }
+    .fcard-tab { font-size: 9.5px; }
+    .fcard.is-all .fcard-front { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon name" "icon meta" "foot foot"; }
+    .fcard.is-all .fcard-foot { justify-self: start; margin-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fcard-front, .fcard-papers i, .fcard-open i { transition: none; }
+    .fcard:hover .fcard-front { transform: none; }
+}

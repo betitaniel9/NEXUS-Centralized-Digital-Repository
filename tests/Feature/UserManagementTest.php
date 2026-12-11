@@ -6,7 +6,7 @@ use App\Models\UserModel;
 use Tests\Support\NexusTestCase;
 
 /**
- * Users page (Advisor only): list, filters, add a council member, change roles, and the safety rules.
+ * Users page (Adviser only): list, filters, add a council member, change roles, and the safety rules.
  */
 final class UserManagementTest extends NexusTestCase
 {
@@ -20,19 +20,19 @@ final class UserManagementTest extends NexusTestCase
 
     // ---------------------------------------------------------------- access
 
-    public function testOnlyTheAdvisorCanOpenTheUsersPage(): void
+    public function testOnlyTheAdviserCanOpenTheUsersPage(): void
     {
         foreach (['Admin', 'President', 'Vice-President', 'Secretary', 'Technical Committee'] as $role) {
             $this->loginAs($role);
             $result = $this->get('users');
             $this->assertTrue($result->isRedirect(), $role . ' should not open the Users page');
-            $this->assertFlash('error', 'Only the Advisor');
+            $this->assertFlash('error', 'Only the Adviser');
         }
 
         $this->loginAs('Student');
         $this->assertRedirectsTo($this->get('users'), 'student');
 
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $this->get('users')->assertOK();
     }
 
@@ -41,21 +41,21 @@ final class UserManagementTest extends NexusTestCase
         $this->assertRedirectsTo($this->get('users'), 'login');
     }
 
-    public function testOnlyTheAdvisorSeesTheUsersLink(): void
+    public function testOnlyTheAdviserSeesTheUsersLink(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $this->assertStringContainsString('href="' . base_url('users') . '"', $this->get('dashboard')->getBody());
 
         $this->loginAs('Secretary');
         $this->assertStringNotContainsString('href="' . base_url('users') . '"', $this->get('dashboard')->getBody());
     }
 
-    public function testNonAdvisorCannotChangeRoles(): void
+    public function testNonAdviserCannotChangeRoles(): void
     {
         $student = $this->createUser('Student');
         $this->loginAs('Vice-President');
 
-        $this->post('users/' . $student['user_id'] . '/roles', ['roles' => ['Advisor']]);
+        $this->post('users/' . $student['user_id'] . '/roles', ['roles' => ['Adviser']]);
 
         $this->assertSame(['Student'], $this->rolesOf($student['user_id']));
     }
@@ -64,7 +64,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testListShowsUsersAndFilters(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $this->createUser('Student', ['first_name' => 'Ana', 'Last_name' => 'Reyes']);
         $this->createUser('Secretary', ['first_name' => 'Ben', 'Last_name' => 'Santos']);
 
@@ -86,9 +86,9 @@ final class UserManagementTest extends NexusTestCase
 
     // ---------------------------------------------------------------- change roles
 
-    public function testAdvisorCanPromoteAStudent(): void
+    public function testAdviserCanPromoteAStudent(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $result = $this->post('users/' . $student['user_id'] . '/roles', ['roles' => ['Technical Committee', 'Student']]);
@@ -100,7 +100,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testNoRolesMeansStudent(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $member = $this->createUser('Secretary');
 
         $this->post('users/' . $member['user_id'] . '/roles', []);
@@ -110,7 +110,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testAdminRoleCannotBeGiven(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $this->post('users/' . $student['user_id'] . '/roles', ['roles' => ['Admin', 'Secretary']]);
@@ -120,7 +120,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testAdminAccountsCannotBeEdited(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $admin = $this->createUser('Admin');
 
         $this->post('users/' . $admin['user_id'] . '/roles', ['roles' => ['Student']]);
@@ -129,24 +129,24 @@ final class UserManagementTest extends NexusTestCase
         $this->assertFlash('error', 'Admin accounts');
     }
 
-    public function testAdvisorCannotRemoveTheirOwnAdvisorRole(): void
+    public function testAdviserCannotRemoveTheirOwnAdviserRole(): void
     {
-        $me = $this->loginAs('Advisor');
+        $me = $this->loginAs('Adviser');
 
         $this->post('users/' . $me['user_id'] . '/roles', ['roles' => ['Student']]);
 
-        $this->assertSame(['Advisor'], $this->rolesOf($me['user_id']));
-        $this->assertFlash('error', 'cannot remove your own Advisor role');
+        $this->assertSame(['Adviser'], $this->rolesOf($me['user_id']));
+        $this->assertFlash('error', 'cannot remove your own Adviser role');
     }
 
-    public function testAdvisorCanHandOverTheRole(): void
+    public function testAdviserCanHandOverTheRole(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $next = $this->createUser('Vice-President');
 
-        $this->post('users/' . $next['user_id'] . '/roles', ['roles' => ['Advisor']]);
+        $this->post('users/' . $next['user_id'] . '/roles', ['roles' => ['Adviser']]);
 
-        $this->assertSame(['Advisor'], $this->rolesOf($next['user_id']));
+        $this->assertSame(['Adviser'], $this->rolesOf($next['user_id']));
     }
 
     public function testRemovedRoleAppliesRightAway(): void
@@ -157,7 +157,7 @@ final class UserManagementTest extends NexusTestCase
         $this->actAs($secretary);
         $this->get('approval')->assertOK();
 
-        // …the Advisor takes the role away…
+        // …the Adviser takes the role away…
         (new UserModel())->setRoles($secretary['user_id'], ['Student']);
 
         // …and the same session loses access on the next request
@@ -181,7 +181,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testBlockedUserCannotSignInAndSeesTheReason(): void
     {
-        $advisor = $this->loginAs('Advisor');
+        $adviser = $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $result = $this->post('users/' . $student['user_id'] . '/status', ['action' => 'block', 'reason' => 'Uploaded copied slides']);
@@ -191,7 +191,7 @@ final class UserManagementTest extends NexusTestCase
         $this->assertSame('blocked', $this->statusOf($student['user_id']));
         $row = $this->db->table('users')->where('user_id', $student['user_id'])->get()->getRow();
         $this->assertSame('Uploaded copied slides', $row->status_reason);
-        $this->assertSame($advisor['user_id'], (int) $row->status_changed_by);
+        $this->assertSame($adviser['user_id'], (int) $row->status_changed_by);
         $this->assertNotNull($row->status_changed_at);
         $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'user_blocked', 'entity_id' => $student['user_id']]));
 
@@ -203,7 +203,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testBlockingNeedsAReason(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $this->post('users/' . $student['user_id'] . '/status', ['action' => 'block', 'reason' => '  ']);
@@ -214,7 +214,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testDeactivatedUserCannotSignIn(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $officer = $this->createUser('Secretary');
 
         $this->post('users/' . $officer['user_id'] . '/status', ['action' => 'deactivate']);
@@ -254,7 +254,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testReactivatedUserCanSignInAgain(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
         (new UserModel())->setStatus($student['user_id'], 'blocked', 'Spam', 1);
 
@@ -270,7 +270,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testCannotBlockYourselfOrAnAdmin(): void
     {
-        $me    = $this->loginAs('Advisor');
+        $me    = $this->loginAs('Adviser');
         $admin = $this->createUser('Admin');
 
         $this->post('users/' . $me['user_id'] . '/status', ['action' => 'deactivate']);
@@ -282,7 +282,7 @@ final class UserManagementTest extends NexusTestCase
         $this->assertSame('active', $this->statusOf($admin['user_id']));
     }
 
-    public function testOnlyTheAdvisorCanBlock(): void
+    public function testOnlyTheAdviserCanBlock(): void
     {
         $student = $this->createUser('Student');
         $this->loginAs('President');
@@ -294,7 +294,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testUnknownActionIsRejected(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $this->post('users/' . $student['user_id'] . '/status', ['action' => 'delete']);
@@ -305,7 +305,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testStatusFilterAndColumn(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $this->createUser('Student', ['first_name' => 'Ana', 'Last_name' => 'Reyes']);
         $blocked = $this->createUser('Student', ['first_name' => 'Ben', 'Last_name' => 'Santos']);
         (new UserModel())->setStatus($blocked['user_id'], 'blocked', 'Spam uploads', 1);
@@ -329,7 +329,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testDeleteRemovesAnAccountWithNothingOnRecord(): void
     {
-        $advisor = $this->loginAs('Advisor');
+        $adviser = $this->loginAs('Adviser');
         $student = $this->createUser('Student', ['first_name' => 'Ana', 'Last_name' => 'Reyes']);
         $m       = $this->createMaterial();
         $this->db->table('material_likes')->insert(['user_id' => $student['user_id'], 'material_id' => $m['material_id']]);
@@ -344,7 +344,7 @@ final class UserManagementTest extends NexusTestCase
         $this->assertSame(0, $this->countRows('user_roles', ['user_id' => $student['user_id']]));
         $this->assertSame(0, $this->countRows('material_likes'));
         $this->assertSame(0, $this->countRows('material_bookmarks'));
-        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'user_deleted', 'user_id' => $advisor['user_id']]));
+        $this->assertSame(1, $this->countRows('activity_logs', ['action' => 'user_deleted', 'user_id' => $adviser['user_id']]));
     }
 
     public static function wrongConfirmations(): array
@@ -355,7 +355,7 @@ final class UserManagementTest extends NexusTestCase
     /** @dataProvider wrongConfirmations */
     public function testDeleteNeedsTheEmailTypedExactly(string $typed): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $this->post('users/' . $student['user_id'] . '/delete', ['confirm_email' => $typed]);
@@ -376,7 +376,7 @@ final class UserManagementTest extends NexusTestCase
     /** @dataProvider records */
     public function testAccountsWithRecordsCannotBeDeleted(string $word): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $user = $this->createUser('Secretary');
 
         match ($word) {
@@ -399,7 +399,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testCannotDeleteYourselfOrAnAdmin(): void
     {
-        $me    = $this->loginAs('Advisor');
+        $me    = $this->loginAs('Adviser');
         $admin = $this->createUser('Admin');
 
         $this->post('users/' . $me['user_id'] . '/delete', ['confirm_email' => $me['email']]);
@@ -411,7 +411,7 @@ final class UserManagementTest extends NexusTestCase
         $this->assertTrue($this->exists($admin['user_id']));
     }
 
-    public function testOnlyTheAdvisorCanDelete(): void
+    public function testOnlyTheAdviserCanDelete(): void
     {
         $student = $this->createUser('Student');
         $this->loginAs('President');
@@ -423,7 +423,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testDeleteNeedsCsrfToken(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
 
         $this->expectException(\CodeIgniter\Security\Exceptions\SecurityException::class);
@@ -432,7 +432,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testMissingAccountCannotBeDeleted(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $this->post('users/99999/delete', ['confirm_email' => 'x@g.batstate-u.edu.ph']);
 
         $this->assertFlash('error', 'no longer exists');
@@ -442,7 +442,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testRowMenuOffersTheRightActions(): void
     {
-        $me      = $this->loginAs('Advisor');
+        $me      = $this->loginAs('Adviser');
         $student = $this->createUser('Student');
         $admin   = $this->createUser('Admin');
         $body    = $this->get('users')->getBody();
@@ -462,7 +462,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testDeleteMenuKnowsWhenAnAccountHasRecords(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $uploader = $this->createUser('Technical Committee');
         $this->createMaterial([], null, $uploader['user_id']);
         $this->createMaterial([], null, $uploader['user_id']);
@@ -479,7 +479,7 @@ final class UserManagementTest extends NexusTestCase
         $this->assertSame(['Technical Committee'], array_values($committees));
 
         // The old name is ignored if someone sends it
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $student = $this->createUser('Student');
         $this->post('users/' . $student['user_id'] . '/roles', ['roles' => ['Repository Manager']]);
 
@@ -489,9 +489,9 @@ final class UserManagementTest extends NexusTestCase
 
     // ---------------------------------------------------------------- add council member
 
-    public function testAdvisorCanCreateACouncilAccount(): void
+    public function testAdviserCanCreateACouncilAccount(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
 
         $result = $this->post('users/create', [
             'first_name'       => 'Cara',
@@ -512,7 +512,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testCreateRejectsBadInput(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $taken = $this->createUser('Student');
 
         $cases = [
@@ -540,7 +540,7 @@ final class UserManagementTest extends NexusTestCase
 
     public function testCreateNeedsCsrfToken(): void
     {
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
 
         $this->expectException(\CodeIgniter\Security\Exceptions\SecurityException::class);
         $this->postWithoutToken('users/create', ['first_name' => 'X']);

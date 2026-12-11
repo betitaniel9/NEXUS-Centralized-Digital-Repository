@@ -40,11 +40,11 @@ final class RolesAndStagesTest extends CIUnitTestCase
 
     public function testStagesForEachOfficer(): void
     {
-        // Secretary and Vice President share step 2; President and Advisor share step 3
+        // Secretary and Vice President share step 2; President and Adviser share step 3
         $this->assertSame(['Pending Secretary'], array_keys(SubmissionModel::stagesFor(['Secretary'])));
         $this->assertSame(['Pending Secretary'], array_keys(SubmissionModel::stagesFor(['Vice-President'])));
         $this->assertSame(['Pending President'], array_keys(SubmissionModel::stagesFor(['President'])));
-        $this->assertSame(['Pending President'], array_keys(SubmissionModel::stagesFor(['Advisor'])));
+        $this->assertSame(['Pending President'], array_keys(SubmissionModel::stagesFor(['Adviser'])));
     }
 
     public function testAdminMayActOnEveryStage(): void
@@ -58,7 +58,7 @@ final class RolesAndStagesTest extends CIUnitTestCase
         $step3 = SubmissionModel::stageForStatus('Pending President');
 
         $this->assertSame('Vice-President', SubmissionModel::actingRole($step2, ['Student', 'Vice-President']));
-        $this->assertSame('Advisor', SubmissionModel::actingRole($step3, ['Advisor']));
+        $this->assertSame('Adviser', SubmissionModel::actingRole($step3, ['Adviser']));
         $this->assertSame('Secretary', SubmissionModel::actingRole($step2, ['Admin']));
         $this->assertSame('President', SubmissionModel::actingRole($step3, ['Admin']));
         $this->assertNull(SubmissionModel::actingRole($step3, ['Secretary']));

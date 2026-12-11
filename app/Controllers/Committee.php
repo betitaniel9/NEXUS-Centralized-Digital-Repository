@@ -39,7 +39,7 @@ class Committee extends CouncilController
     /** Material states used on My sections. */
     public const MATERIAL_STATES = [
         'active' => 'Active',
-        'broken' => 'Broken link',
+        'broken' => 'Missing file',
         'old'    => 'Old',
     ];
 
@@ -64,7 +64,7 @@ class Committee extends CouncilController
         }
         $daysSince = static fn (array $r) => max(0, (int) $r['submitted_days']);
 
-        return $this->render('committee/review', 'review', 'Review', 'Check student submissions before sending accepted files for approval', [
+        return $this->render('committee/review', 'review', 'Review Queue', 'Check what students shared, then accept it for approval or return it with feedback', [
             'stats' => [
                 'toReview'     => count($all),
                 'acceptedWeek' => $week['accepted'],
@@ -187,7 +187,7 @@ class Committee extends CouncilController
         $semester = SemesterReview::totals((new SemesterReview())->sections());
 
         // There is no section-assignment table: every committee member works on every section.
-        return $this->render('committee/sections', 'my-sections', 'My Sections', 'Upload and organize materials in your assigned repository sections', [
+        return $this->render('committee/sections', 'my-sections', 'Library Files', 'Add files to the student library and keep its folders organized', [
             'repository' => $repository === null ? null : [
                 'id'          => (int) $repository['category_id'],
                 'name'        => $repository['category_name'],
@@ -252,25 +252,19 @@ class Committee extends CouncilController
     ];
 
     /**
-     * Committee uploads a checked material (a file or a download link).
-     * It goes to the Secretary / VP next: (Secretary or VP) → (President or Advisor) → published.
+     * Committee uploads a checked material (a file).
+     * It goes to the Secretary / VP next: (Secretary or VP) → (President or Adviser) → published.
      */
     public function upload(): RedirectResponse
     {
         $file    = $this->request->getFile('file');
         $hasFile = $file !== null && $file->getError() !== UPLOAD_ERR_NO_FILE;
-        $link    = trim((string) $this->request->getPost('link'));
 
         $rules = [
             'title'         => ['label' => 'Title', 'rules' => 'required|max_length[255]'],
             'section_id'    => ['label' => 'Section', 'rules' => 'required|is_natural_no_zero|is_not_unique[categories.category_id]'],
             'year_level_id' => ['label' => 'Year level', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[year_levels.year_level_id]'],
             'subject_id'    => ['label' => 'Subject', 'rules' => 'permit_empty|is_natural_no_zero|is_not_unique[subjects.subject_id]'],
-            'link'          => [
-                'label'  => 'Download link',
-                'rules'  => 'permit_empty|max_length[500]|valid_url_strict[https,http]',
-                'errors' => ['valid_url_strict' => 'The download link must start with http:// or https://'],
-            ],
         ];
 
         if ($hasFile) {
@@ -290,14 +284,14 @@ class Committee extends CouncilController
                 ->with('error', 'Upload failed. ' . implode(' ', $this->validator->getErrors()));
         }
 
-        if (! $hasFile && $link === '') {
+        if (! $hasFile) {
             return redirect()->back()->withInput()
-                ->with('error', 'Upload failed. Choose a file to upload (or paste a Google Drive link).');
+                ->with('error', 'Upload failed. Choose a file to upload.');
         }
 
         $title = trim((string) $this->request->getPost('title'));
         try {
-            $stored = $hasFile ? MaterialFiles::store($file) : MaterialFiles::forLink($link, $title);
+            $stored = MaterialFiles::store($file);
         } catch (\Throwable $e) {
             log_message('error', 'Committee upload: ' . $e->getMessage());
 
@@ -313,9 +307,7 @@ class Committee extends CouncilController
         ] + $stored, (int) session()->get('user_id'));
 
         if ($submissionId === false) {
-            if ($hasFile) {
-                MaterialFiles::discard($stored);
-            }
+            MaterialFiles::discard($stored);
 
             return redirect()->back()->withInput()
                 ->with('error', 'Upload failed due to a server error. Please try again.');
@@ -564,7 +556,7 @@ class Committee extends CouncilController
     {
         $sections = (new SemesterReview())->sections();
 
-        return $this->render('committee/semester', 'semester-review', 'Semester Review', 'Fix links, remove old materials and confirm each section for the semester', [
+        return $this->render('committee/semester', 'semester-review', 'Semester Review', 'Replace missing files, remove old materials and confirm each section for the semester', [
             'term'       => SemesterReview::term(),
             'stats'      => SemesterReview::totals($sections),
             'sections'   => $sections,
@@ -580,69 +572,50 @@ class Committee extends CouncilController
     }
 
     /**
-     * POST semester-review/link/{id}: a material whose file is missing gets a working download link.
-     * The link is opened first (Config\Nexus::$verifyLinks); one that fails is not saved.
+     * POST semester-review/file/{id}: a material whose file is missing gets a replacement upload.
+     * The material keeps its title, place and history; only the stored file changes.
      */
-    public function fixLink(int $materialId): RedirectResponse
+    public function replaceFile(int $materialId): RedirectResponse
     {
         $material = (new MaterialModel())->find($materialId);
         if ($material === null || $material['archived_at'] !== null) {
             return redirect()->to(base_url('semester-review'))->with('error', 'That material no longer exists.');
         }
         if (! MaterialFiles::isMissing($material)) {
-            return $this->backToSection($material)->with('error', '"' . $material['title'] . '" already opens. Only missing files need a new link.');
+            return $this->backToSection($material)->with('error', '"' . $material['title'] . '" already opens. Only missing files need replacing.');
         }
 
-        $rules = ['link' => [
-            'label'  => 'New link',
-            'rules'  => 'required|max_length[500]|valid_url_strict[https,http]',
-            'errors' => ['valid_url_strict' => 'The new link must be a full web address starting with http:// or https://'],
+        $rules = ['file' => [
+            'label'  => 'File',
+            'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::MAX_KB . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+            'errors' => [
+                'uploaded' => 'Choose a file to upload. It may also be larger than the server allows.',
+                'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be uploaded.',
+            ],
         ]];
         if (! $this->validate($rules)) {
-            return $this->backToSection($material)->with('error', 'Link not saved. ' . implode(' ', $this->validator->getErrors()));
-        }
-
-        $link    = trim((string) $this->request->getPost('link'));
-        $problem = $this->linkProblem($link);
-        if ($problem !== null) {
-            return $this->backToSection($material)->with('error', 'Link not saved: ' . $problem . ' Check that the link is shared publicly and try again.');
-        }
-
-        // Keep the material's name; only the file location changes
-        $stored = MaterialFiles::forLink($link, $material['title']);
-        unset($stored['file_name']);
-        if (! (new MaterialModel())->update($materialId, $stored)) {
-            return $this->backToSection($material)->with('error', 'Link not saved due to a server error.');
-        }
-
-        (new SemesterReview())->recordTask('link', $material, (int) session()->get('user_id'),
-            config('Nexus')->verifyLinks ? 'New download link verified' : 'New download link saved');
-        $this->log('material_link_fixed', 'Gave "' . $material['title'] . '" a new download link.', $materialId);
-
-        return $this->backToSection($material)->with('success', '"' . $material['title'] . '" now has a working download link.');
-    }
-
-    /** Why a link does not open (HTTP error, unreachable), or null when it opens / checking is off. */
-    private function linkProblem(string $link): ?string
-    {
-        if (! config('Nexus')->verifyLinks) {
-            return null;
+            return $this->backToSection($material)->with('error', 'File not replaced. ' . implode(' ', $this->validator->getErrors()));
         }
 
         try {
-            $response = \Config\Services::curlrequest([
-                'timeout'         => 8,
-                'connect_timeout' => 5,
-                'http_errors'     => false,
-                'allow_redirects' => ['max' => 5],
-            ], null, null, false)->get($link);
+            $stored = MaterialFiles::store($this->request->getFile('file'));
         } catch (\Throwable $e) {
-            return 'the link could not be opened (no answer from the site).';
+            log_message('error', 'Semester review replace: ' . $e->getMessage());
+
+            return $this->backToSection($material)->with('error', 'File not replaced. It could not be saved on the server. Please try again.');
         }
 
-        $code = $response->getStatusCode();
+        if (! (new MaterialModel())->update($materialId, $stored)) {
+            MaterialFiles::discard($stored);
 
-        return $code >= 400 ? 'the link returns an error (HTTP ' . $code . ').' : null;
+            return $this->backToSection($material)->with('error', 'File not replaced due to a server error.');
+        }
+
+        (new SemesterReview())->recordTask('link', $material, (int) session()->get('user_id'), 'Replacement file uploaded');
+        $this->log('material_file_replaced', 'Uploaded a replacement file for "' . $material['title'] . '".', $materialId);
+
+        return $this->backToSection($material)->with('success', '"' . $material['title'] . '" has its file back.');
     }
 
     /**

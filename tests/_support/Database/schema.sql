@@ -18,7 +18,7 @@ CREATE TABLE `approvals` (
   `submission_id` int(11) NOT NULL,
   `approver_id` int(11) NOT NULL,
   `role_id` int(11) NOT NULL,
-  `approval_stage` enum('Technical Committee','Secretary','Vice President','President','Advisor') NOT NULL,
+  `approval_stage` enum('Technical Committee','Secretary','Vice President','President','Adviser') NOT NULL,
   `decision` enum('Pending','Approved','Rejected','Revision Required') NOT NULL DEFAULT 'Pending',
   `remarks` text DEFAULT NULL,
   `reviewed_at` timestamp NULL DEFAULT NULL,
@@ -83,7 +83,7 @@ CREATE TABLE `materials` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE `roles` (
   `role_id` int(11) NOT NULL AUTO_INCREMENT,
-  `role_name` enum('Admin','President','Vice-President','Secretary','Technical Committee','Student','Advisor','Contributor') NOT NULL DEFAULT 'Student',
+  `role_name` enum('Admin','President','Vice-President','Secretary','Technical Committee','Student','Adviser','Contributor') NOT NULL DEFAULT 'Student',
   `description` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`role_id`),
   UNIQUE KEY `uq_roles_role_name` (`role_name`)

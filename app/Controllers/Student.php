@@ -75,11 +75,16 @@ class Student extends BaseController
         $years      = array_column($this->materials->yearFolders($categoryId), null, 'id'); // id 0 = no year level
         $total      = array_sum(array_column($years, 'files'));
 
+        // kind: all | year | subject · tab: small label on the folder tab · big: large text on the folder front
         $folders = [[
             'url'   => base_url($base . '/files'),
             'name'  => 'All files',
             'meta'  => $this->countLabel($total, 'file') . ' · every year level',
             'color' => $color,
+            'kind'  => 'all',
+            'tab'   => 'Everything',
+            'big'   => '',
+            'files' => $total,
         ]];
         foreach ($this->materials->yearLevels() as $y) {
             $files   = (int) ($years[$y['id']]['files'] ?? 0);
@@ -88,6 +93,10 @@ class Student extends BaseController
                 'name'  => $y['name'],
                 'meta'  => $this->countLabel($files, 'file') . ' · ' . $this->countLabel((int) ($years[$y['id']]['folders'] ?? 0), 'subject'),
                 'color' => $color,
+                'kind'  => 'year',
+                'tab'   => 'Year level',
+                'big'   => strtok($y['name'], ' '), // '1st year' → '1st'
+                'files' => $files,
             ];
         }
 
@@ -151,6 +160,10 @@ class Student extends BaseController
                 'name'  => $s['name'] ?? 'General',
                 'meta'  => ($s['code'] ? $s['code'] . ' · ' : '') . $this->countLabel($s['files'], 'file'),
                 'color' => $this->color($categoryId, $category['category_name']),
+                'kind'  => 'subject',
+                'tab'   => $s['code'] ?: ($s['id'] ? 'Subject' : 'No subject'),
+                'big'   => '',
+                'files' => (int) $s['files'],
             ], $this->materials->subjectFolders($categoryId, $yearId)),
             'emptyText' => 'Nothing has been published for this year level yet.',
         ], $categories);
@@ -350,6 +363,8 @@ class Student extends BaseController
                 'stepTotal'  => count($order),
                 'note'       => $s['submission_notes'] ?? null, // the contributor's own message to the committee
                 'previewUrl' => $s['step'] === 'published' && ! $returned ? base_url('student/files/' . $id . '/preview') : null,
+                // Published: the same details the library list uses, for the preview pop-up
+                'file'       => $s['step'] === 'published' && ! $returned ? $this->presentFile($s + ['created_at' => $s['submitted_at']]) : null,
                 'color'      => $this->color((int) $s['category_id'], $s['category_name']),
                 'badge'      => MaterialFiles::externalUrl($s) !== null ? 'LINK' : (strtoupper(MaterialFiles::extension($s)) ?: 'FILE'),
                 'sent'       => date('M j, Y', strtotime($s['submitted_at'])),

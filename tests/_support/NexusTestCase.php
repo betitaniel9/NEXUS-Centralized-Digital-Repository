@@ -31,12 +31,12 @@ abstract class NexusTestCase extends CIUnitTestCase
         5 => 'Secretary',
         6 => 'Technical Committee',
         7 => 'Student',
-        8 => 'Advisor',
+        8 => 'Adviser',
         9 => 'Contributor',
     ];
 
     /** Every council role (all of them may open the SC pages). */
-    public const COUNCIL_ROLES = ['Admin', 'Advisor', 'President', 'Vice-President', 'Secretary', 'Technical Committee'];
+    public const COUNCIL_ROLES = ['Admin', 'Adviser', 'President', 'Vice-President', 'Secretary', 'Technical Committee'];
 
     private const TABLES = [
         'material_guest_likes', 'semester_tasks', 'semester_reviews', 'material_likes', 'material_bookmarks', 'activity_logs', 'approvals', 'submissions', 'materials', 'folders',
@@ -49,6 +49,9 @@ abstract class NexusTestCase extends CIUnitTestCase
     /** Files written by a test, deleted afterwards. */
     private array $tempFiles = [];
 
+    /** Files already in writable/uploads/materials when the test started (anything new is removed after it). */
+    private array $storedBefore = [];
+
     private static int $seq = 0;
 
     /** Hashing is slow on purpose, so every test user shares one hash of self::PASSWORD. */
@@ -60,6 +63,7 @@ abstract class NexusTestCase extends CIUnitTestCase
 
         $this->db = db_connect();
         $this->resetDatabase();
+        $this->storedBefore = glob(WRITEPATH . 'uploads/materials/*') ?: [];
     }
 
     protected function tearDown(): void
@@ -68,6 +72,10 @@ abstract class NexusTestCase extends CIUnitTestCase
             @unlink($path);
         }
         $this->tempFiles = [];
+        // Files a test uploaded through MaterialFiles::store()
+        foreach (array_diff(glob(WRITEPATH . 'uploads/materials/*') ?: [], $this->storedBefore) as $path) {
+            @unlink($path);
+        }
         $_FILES          = [];
         service('superglobals')->setFilesArray([]);
 
@@ -260,13 +268,13 @@ abstract class NexusTestCase extends CIUnitTestCase
     }
 
     /**
-     * Fakes a file in the request's $_FILES. Only for validation tests:
-     * PHP will not move a file that did not arrive through a real HTTP upload.
+     * Fakes a file in the request's $_FILES. MaterialFiles::store() copies it in the testing environment
+     * (PHP will not move a file that did not arrive through a real HTTP upload); use uploadedFiles() to clean up.
      */
-    protected function fakeUpload(string $field, string $clientName, int $error = UPLOAD_ERR_OK): void
+    protected function fakeUpload(string $field, string $clientName, int $error = UPLOAD_ERR_OK, string $contents = 'fake'): void
     {
         $tmp = tempnam(sys_get_temp_dir(), 'nx');
-        file_put_contents($tmp, 'fake');
+        file_put_contents($tmp, $contents);
         $this->tempFiles[] = $tmp;
 
         $_FILES[$field] = [
@@ -278,6 +286,16 @@ abstract class NexusTestCase extends CIUnitTestCase
         ];
         service('superglobals')->setFilesArray($_FILES);
         Services::resetSingle('request');
+    }
+
+    /** Fakes an uploaded PDF in $_FILES[$field] (a tiny but real PDF, so its type is detected as PDF). */
+    protected function fakePdfUpload(string $field = 'file', string $clientName = 'notes.pdf'): void
+    {
+        $this->fakeUpload($field, $clientName, UPLOAD_ERR_OK, "%PDF-1.4
+1 0 obj<<>>endobj
+trailer<<>>
+%%EOF
+");
     }
 
     // ---------------------------------------------------------------- assertions

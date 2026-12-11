@@ -1,14 +1,42 @@
 <?= $this->extend('layouts/council_layout') ?>
 <?= $this->section('content') ?>
 
-<!-- Filters first, then the stat cards -->
-<?= partial('partials/filters', [
-    'action'       => 'approval',
-    'filters'      => $filters,
-    'repositories' => $repositories,
-    'yearLevels'   => $yearLevels,
-    'fileTypes'    => $fileTypes,
-]) ?>
+<?php
+// Where files come from / go to at this user's step
+$from = match ($myStage['status'] ?? null) {
+    'Pending Secretary' => 'the Technical Committee accepts them',
+    'Pending President' => 'the Secretary or Vice President approves them',
+    default             => 'they pass the step before',
+};
+$publishes = ($myStage['next'] ?? '') === 'Published';
+?>
+
+<?php if ($canReview): ?>
+    <!-- Your step in the flow, in plain words -->
+    <section class="sc-card step-card" aria-label="Your step">
+        <div class="step-card-who">
+            <span class="step-card-icon" aria-hidden="true"><i class="fa-solid <?= $publishes ? 'fa-stamp' : 'fa-signature' ?>"></i></span>
+            <div>
+                <p class="step-card-kicker">Your step</p>
+                <h2><?= esc($myStage['label'] ?? 'Every approval step (Admin)') ?></h2>
+            </div>
+        </div>
+        <ol class="step-card-rules">
+            <li>
+                <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+                <span><strong>Arrives</strong> here after <?= esc($from) ?>.</span>
+            </li>
+            <li>
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span><strong>Approve</strong> <?= $myStage === null ? 'moves it to the next step.' : ($publishes ? 'publishes it to the student library.' : 'sends it to the ' . esc($myStage['nextLabel']) . '.') ?></span>
+            </li>
+            <li>
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                <span><strong>Return</strong> sends it back to the Technical Committee with your remarks.</span>
+            </li>
+        </ol>
+    </section>
+<?php endif; ?>
 
 <section class="stat-row" aria-label="Summary">
     <?= partial('partials/stat_card', [
@@ -33,12 +61,20 @@
     ]) ?>
 </section>
 
-<h2 class="section-label">Files to approve</h2>
+<?= partial('partials/filters', [
+    'action'       => 'approval',
+    'filters'      => $filters,
+    'repositories' => $repositories,
+    'yearLevels'   => $yearLevels,
+    'fileTypes'    => $fileTypes,
+]) ?>
+
+<h2 class="section-label">Files to approve<?= $files !== [] ? ' · ' . count($files) : '' ?></h2>
 
 <?php if (! $canReview): ?>
     <div class="sc-card empty-panel">
         <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
-        <p>Approvals are done by the Secretary or Vice President, then the President or Advisor.</p>
+        <p>Approvals are done by the Secretary or Vice President, then the President or Adviser.</p>
     </div>
 <?php elseif ($files === []): ?>
     <div class="sc-card empty-panel">
@@ -77,9 +113,15 @@
                 <div class="file-actions approval-actions">
                     <?php if ($f['fileMissing']): ?>
                         <span class="sc-btn sc-btn-outline sc-btn-sm approval-view" aria-disabled="true">File missing</span>
-                    <?php else: ?>
+                    <?php elseif ($f['fileType'] === 'LINK'): ?>
+                        <!-- Drive link: Google can't be shown inside the page -->
                         <a href="<?= esc($f['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-sm approval-view" target="_blank" rel="noopener">
-                            View File<span class="visually-hidden"> <?= esc($f['title']) ?> (new tab)</span>
+                            <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open link<span class="visually-hidden"> <?= esc($f['title']) ?> (new tab)</span>
+                        </a>
+                    <?php else: ?>
+                        <a href="<?= esc($f['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-sm approval-view"
+                           <?= file_preview_attrs($f['fileUrl'], $f['title'], $f['fileType'], $f['repository'] . ' · ' . $f['yearLevel'] . ' · ' . $f['subject'], 'Uploaded by ' . $f['uploader'] . ' · ' . short_date($f['submittedAt']) . ($f['fileSize'] ? ' · ' . format_bytes($f['fileSize']) : '')) ?>>
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i> View File<span class="visually-hidden"> <?= esc($f['title']) ?></span>
                         </a>
                     <?php endif; ?>
                     <button type="button" class="sc-btn sc-btn-danger-outline sc-btn-sm" data-approval-open="returnModal"

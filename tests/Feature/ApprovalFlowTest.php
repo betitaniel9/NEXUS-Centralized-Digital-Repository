@@ -7,7 +7,7 @@ use App\Models\SubmissionModel;
 use Tests\Support\NexusTestCase;
 
 /**
- * Approval page (app/Controllers/Approvals.php): (Secretary or Vice President) → (President or Advisor) → Published,
+ * Approval page (app/Controllers/Approvals.php): (Secretary or Vice President) → (President or Adviser) → Published,
  * and the whole journey from a student's shared notes to the library.
  */
 final class ApprovalFlowTest extends NexusTestCase
@@ -17,7 +17,7 @@ final class ApprovalFlowTest extends NexusTestCase
         'Secretary'      => ['Pending Secretary', 'Pending President'],
         'Vice-President' => ['Pending Secretary', 'Pending President'],
         'President'      => ['Pending President', 'Published'],
-        'Advisor'        => ['Pending President', 'Published'],
+        'Adviser'        => ['Pending President', 'Published'],
     ];
 
     /** The officer statuses, once each */
@@ -163,7 +163,7 @@ final class ApprovalFlowTest extends NexusTestCase
             'Secretary on final stage'     => ['Secretary', 'Pending President'],
             'VP on final stage'            => ['Vice-President', 'Pending President'],
             'President on step 2'          => ['President', 'Pending Secretary'],
-            'Advisor on step 2'            => ['Advisor', 'Pending Secretary'],
+            'Adviser on step 2'            => ['Adviser', 'Pending Secretary'],
             'Committee on step 2'          => ['Technical Committee', 'Pending Secretary'],
             'Committee on final stage'     => ['Technical Committee', 'Pending President'],
             'anyone on old VP status'      => ['Admin', 'Pending Vice President'],
@@ -219,8 +219,8 @@ final class ApprovalFlowTest extends NexusTestCase
         return [
             'Secretary first, then VP is too late' => ['Secretary', 'Vice-President', 'Pending Secretary', 'Pending President'],
             'VP first, then Secretary is too late' => ['Vice-President', 'Secretary', 'Pending Secretary', 'Pending President'],
-            'President first, then Advisor'        => ['President', 'Advisor', 'Pending President', 'Published'],
-            'Advisor first, then President'        => ['Advisor', 'President', 'Pending President', 'Published'],
+            'President first, then Adviser'        => ['President', 'Adviser', 'Pending President', 'Published'],
+            'Adviser first, then President'        => ['Adviser', 'President', 'Pending President', 'Published'],
         ];
     }
 
@@ -265,10 +265,10 @@ final class ApprovalFlowTest extends NexusTestCase
     public function testModelRefusesARoleFromAnotherStep(): void
     {
         $m     = $this->createMaterial([], 'Pending Secretary');
-        $user  = $this->createUser('Advisor');
+        $user  = $this->createUser('Adviser');
         $model = new SubmissionModel();
 
-        $this->assertFalse($model->decide($model->findWithDetails($m['submission_id']), 'Advisor', 'Approved', '', $user['user_id']));
+        $this->assertFalse($model->decide($model->findWithDetails($m['submission_id']), 'Adviser', 'Approved', '', $user['user_id']));
         $this->assertSame('Pending Secretary', $this->submissionStatus($m['submission_id']));
     }
 
@@ -286,7 +286,7 @@ final class ApprovalFlowTest extends NexusTestCase
     {
         return [
             'Secretary then President' => ['Secretary', 'President', 'Secretary', 'President'],
-            'VP then Advisor'          => ['Vice-President', 'Advisor', 'Vice President', 'Advisor'],
+            'VP then Adviser'          => ['Vice-President', 'Adviser', 'Vice President', 'Adviser'],
         ];
     }
 
@@ -312,7 +312,7 @@ final class ApprovalFlowTest extends NexusTestCase
         $this->post("review/{$id}/accept", ['checks' => Committee::CHECKLIST]);
         $this->assertSame('Pending Secretary', $this->submissionStatus($id));
 
-        // 3–4. One officer of each step approves it (Secretary or VP, then President or Advisor)
+        // 3–4. One officer of each step approves it (Secretary or VP, then President or Adviser)
         foreach ([$step2Role, $step3Role] as $role) {
             $this->get('student/search?q=Journey')->assertDontSee('Journey Notes');
 
@@ -353,8 +353,9 @@ final class ApprovalFlowTest extends NexusTestCase
     public function testCommitteeUploadGoesStraightToTheSecretary(): void
     {
         $this->loginAs('Technical Committee');
+        $this->fakePdfUpload();
         $this->post('my-sections/upload', [
-            'title' => 'Committee Upload', 'section_id' => (string) $this->categoryId(), 'link' => 'https://example.com/c.pdf',
+            'title' => 'Committee Upload', 'section_id' => (string) $this->categoryId(),
         ]);
 
         $this->loginAs('Secretary');

@@ -24,7 +24,7 @@ class DashboardModel extends Model
     /** approvals a joined with submissions sb: a real committee review (not the committee's own upload). */
     private const REAL_REVIEW = "a.approval_stage = 'Technical Committee' AND a.approver_id <> sb.submitted_by";
 
-    /** Statuses where a file is with an officer (Secretary / VP, President / Advisor) or ready to publish. */
+    /** Statuses where a file is with an officer (Secretary / VP, President / Adviser) or ready to publish. */
     public const APPROVAL_STATUSES = ['Pending Secretary', 'Pending Vice President', 'Pending President', 'Approved'];
 
     /** Waiting longer than this many days = "waiting too long" / overdue. */
@@ -86,10 +86,10 @@ class DashboardModel extends Model
 
         return [
             'published'          => $this->publishedCount(),
-            // Published this month = the President / Advisor approved it this month
+            // Published this month = the President / Adviser approved it this month
             'publishedThisMonth' => $this->count(
                 "SELECT COUNT(*) AS n FROM approvals a WHERE a.decision = 'Approved'
-                 AND a.approval_stage IN ('President', 'Advisor') AND a.reviewed_at >= {$monthStart}"
+                 AND a.approval_stage IN ('President', 'Adviser') AND a.reviewed_at >= {$monthStart}"
             ),
             'newSubmissions'     => $this->count(
                 "SELECT COUNT(*) AS n FROM submissions WHERE submission_status IN ('Pending Review', 'Under Technical Review')"
@@ -111,7 +111,7 @@ class DashboardModel extends Model
 
     /**
      * Last 6 months (oldest first): submitted = submissions sent that month,
-     * published = President / Advisor approvals that month. [] when there is nothing at all.
+     * published = President / Adviser approvals that month. [] when there is nothing at all.
      */
     public function monthly(int $months = 6): array
     {
@@ -126,7 +126,7 @@ class DashboardModel extends Model
 
         $published = array_column($this->db->query(
             "SELECT DATE_FORMAT(reviewed_at, '%Y-%m') AS ym, COUNT(*) AS n FROM approvals
-             WHERE decision = 'Approved' AND approval_stage IN ('President', 'Advisor') AND reviewed_at >= ? GROUP BY ym",
+             WHERE decision = 'Approved' AND approval_stage IN ('President', 'Adviser') AND reviewed_at >= ? GROUP BY ym",
             [$since]
         )->getResultArray(), 'n', 'ym');
 
@@ -175,7 +175,7 @@ class DashboardModel extends Model
         return [
             ['stage' => 'Committee review',    'count' => $at(SubmissionModel::REVIEW_STATUSES), 'avgDays' => $days('committee')],
             ['stage' => 'Secretary / VP',      'count' => $at(['Pending Secretary', 'Pending Vice President']), 'avgDays' => $days('officer')],
-            ['stage' => 'President / Advisor', 'count' => $at(['Pending President']), 'avgDays' => $days('final')],
+            ['stage' => 'President / Adviser', 'count' => $at(['Pending President']), 'avgDays' => $days('final')],
             ['stage' => 'Ready to Publish',    'count' => $at(['Approved']), 'avgDays' => null],
         ];
     }
@@ -358,7 +358,8 @@ class DashboardModel extends Model
     {
         $rows = $this->db->query(
             'SELECT sb.submission_id, sb.submission_status, sb.submitted_at, sb.rejection_reason, sb.submitted_by,
-                    m.material_id, m.title, c.category_name, y.year_level_name, u.first_name, u.Last_name
+                    m.material_id, m.title, m.file_name, m.file_path, m.file_type,
+                    c.category_name, y.year_level_name, u.first_name, u.Last_name
              FROM submissions sb
              JOIN materials m ON m.material_id = sb.material_id
              JOIN categories c ON c.category_id = m.category_id
@@ -390,25 +391,27 @@ class DashboardModel extends Model
             'submittedAt' => $r['submitted_at'],
             'status'      => $r['submission_status'],
             'fileUrl'     => base_url('council/files/' . (int) $r['material_id'] . '/preview'),
+            'downloadUrl' => base_url('council/files/' . (int) $r['material_id']) . '?download=1',
+            'fileType'    => \App\Libraries\MaterialFiles::externalUrl($r) !== null ? 'link' : \App\Libraries\MaterialFiles::extension($r),
             'tracking'    => $this->tracking($r, $approvals[(int) $r['submission_id']] ?? []),
         ], $rows);
     }
 
     /**
      * Steps for the Submissions detail panel: Submitted → Committee review → Secretary / VP →
-     * President / Advisor → Published. Each: done | current | returned | todo, with a short note.
+     * President / Adviser → Published. Each: done | current | returned | todo, with a short note.
      */
     private function tracking(array $s, array $approvals): array
     {
         $stepOf = [
             'Technical Committee' => 'committee',
             'Secretary'           => 'officer', 'Vice President' => 'officer',
-            'President'           => 'final',   'Advisor'        => 'final',
+            'President'           => 'final',   'Adviser'        => 'final',
         ];
         $steps = [
             'committee' => 'Committee review',
             'officer'   => 'Secretary / VP',
-            'final'     => 'President / Advisor',
+            'final'     => 'President / Adviser',
         ];
 
         // Latest decision at each step

@@ -85,19 +85,6 @@ final class MaterialFilesTest extends CIUnitTestCase
         $this->assertSame('none', MaterialFiles::previewKind(['file_path' => 'uploads/a.html', 'file_name' => 'a.html']));
     }
 
-    public function testForLink(): void
-    {
-        $this->assertSame([
-            'file_name' => 'reviewer.pdf',
-            'file_path' => 'https://example.com/files/reviewer.pdf',
-            'file_type' => 'link',
-            'file_size' => 0,
-        ], MaterialFiles::forLink('https://example.com/files/reviewer.pdf', 'Title'));
-
-        // No file name in the URL: the title is used
-        $this->assertSame('My Title', MaterialFiles::forLink('https://example.com/', 'My Title')['file_name']);
-    }
-
     public function testLocalPathFindsFilesInsideUploads(): void
     {
         $dir = WRITEPATH . 'uploads/materials';

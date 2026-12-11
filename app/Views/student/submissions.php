@@ -2,7 +2,7 @@
 <?php
 /**
  * My submissions (Contributors): every shared file with a step tracker
- * Committee review → Secretary / VP → President / Advisor → Published.
+ * Committee review → Secretary / VP → President / Adviser → Published.
  *
  * @var list<array> $items Student::submissions()
  */
@@ -144,10 +144,23 @@ $stepText = static fn (string $state) => match ($state) {
                                 <span class="sub-reach-item is-saves" title="Saves"><i class="fa-solid fa-bookmark" aria-hidden="true"></i> <?= $plural($s['saves'], 'save', 'saves') ?></span>
                             </span>
                             <span class="sub-actions">
-                                <?php if ($s['previewUrl'] !== null): ?>
-                                    <a href="<?= esc($s['previewUrl'], 'attr') ?>" class="lib-btn lib-btn-outline lib-btn-sm" target="_blank" rel="noopener">
-                                        <i class="fa-regular fa-eye" aria-hidden="true"></i> Preview<span class="visually-hidden"> <?= esc($s['title']) ?> (new tab)</span>
+                                <?php if (! empty($s['file']) && in_array($s['file']['preview'], ['link', 'none'], true)): ?>
+                                    <!-- A Drive link (or a type that can't be shown) opens in a new tab -->
+                                    <a href="<?= esc($s['file']['viewUrl'], 'attr') ?>" class="lib-btn lib-btn-outline lib-btn-sm" target="_blank" rel="noopener">
+                                        <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open<span class="visually-hidden"> <?= esc($s['title']) ?> (new tab)</span>
                                     </a>
+                                <?php elseif (! empty($s['file'])): ?>
+                                    <button type="button" class="lib-btn lib-btn-outline lib-btn-sm" data-preview
+                                            data-title="<?= esc($s['file']['title'], 'attr') ?>"
+                                            data-path="<?= esc($s['file']['path'], 'attr') ?>"
+                                            data-badge="<?= esc($s['file']['badge'], 'attr') ?>"
+                                            data-color="<?= $s['file']['color'] ?>"
+                                            data-kind="<?= $s['file']['preview'] ?>"
+                                            data-meta="<?= esc($s['file']['typeName'] . ' · ' . $s['file']['size'] . ' · Shared ' . $s['file']['added'], 'attr') ?>"
+                                            data-view-url="<?= esc($s['file']['viewUrl'], 'attr') ?>"
+                                            data-download-url="<?= esc($s['file']['downloadUrl'], 'attr') ?>">
+                                        <i class="fa-regular fa-eye" aria-hidden="true"></i> Preview<span class="visually-hidden"> <?= esc($s['title']) ?></span>
+                                    </button>
                                 <?php endif; ?>
                                 <a href="<?= esc($s['libraryUrl'], 'attr') ?>" class="lib-btn lib-btn-primary lib-btn-sm sub-open">
                                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Find it in the library
@@ -168,5 +181,7 @@ $stepText = static fn (string $state) => match ($state) {
         <li class="sub-empty" data-sub-empty hidden>No files here.</li>
     </ul>
 <?php endif; ?>
+
+<?= view('student/_preview') ?>
 
 <?= $this->endSection() ?>

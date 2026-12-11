@@ -7,7 +7,7 @@ use CodeIgniter\Database\BaseConnection;
 /**
  * The Technical Committee's semester review: each section (category) gets these tasks every semester:
  *
- *   - Broken links: materials whose file is missing on the server → give it a working download link
+ *   - Missing files: materials whose file is gone from the server → upload a replacement
  *   - Old materials: published materials uploaded more than a year ago → remove (archive) them
  *   - Add a current material: at least one material uploaded in this section during the semester
  *   - Section checks: no student submission in the section is still waiting for review

@@ -9,9 +9,9 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
 /**
- * Approval page: (Secretary or Vice President) → (President or Advisor).
+ * Approval page: (Secretary or Vice President) → (President or Adviser).
  * Each officer sees the files waiting at their stage and approves or returns them; one approval per stage is enough.
- * The President's or Advisor's approval publishes the file to the student library. Admin may act at any stage.
+ * The President's or Adviser's approval publishes the file to the student library. Admin may act at any stage.
  */
 class Approvals extends CouncilController
 {
@@ -42,7 +42,7 @@ class Approvals extends CouncilController
         $options = (new MaterialModel())->options();
         $single  = count($stages) === 1 ? reset($stages) : null;
 
-        return $this->render('approvals/index', 'approval', 'Approval', 'Materials waiting for your approval', [
+        return $this->render('approvals/index', 'approval', 'Approvals', 'Files waiting for your decision: approve or return each one', [
             'stats' => [
                 'waiting'      => count($allRows),
                 'approvedWeek' => $stats['approvedWeek'],
@@ -51,6 +51,7 @@ class Approvals extends CouncilController
                 'avgDays'      => $stats['avgDays'],
             ],
             'nextStep'  => $single['nextLabel'] ?? 'the next step',
+            'myStage'   => $single, // null for Admin (every stage) or a member with no stage
             'canReview' => $stages !== [],
             'showStage' => count($stages) > 1, // Admin: label each card with its stage
 

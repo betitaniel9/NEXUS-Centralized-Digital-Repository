@@ -14,12 +14,12 @@ use CodeIgniter\Model;
  *   → Pending President → Published
  *
  *   Pending Secretary = waiting for the Secretary OR the Vice President (either one approves it)
- *   Pending President = waiting for the President OR the Advisor (either one publishes it)
+ *   Pending President = waiting for the President OR the Adviser (either one publishes it)
  *
  * Any officer can return a file instead (status 'Revision Required' + remarks).
  * Every decision is kept as a row in `approvals` (approval_stage = who actually decided);
  * the student library only shows 'Published' files.
- * 'Pending Vice President' is no longer used (see app/Database/advisor_and_two_step_approval.sql).
+ * 'Pending Vice President' is no longer used (see app/Database/adviser_and_two_step_approval.sql).
  */
 class SubmissionModel extends Model
 {
@@ -42,11 +42,11 @@ class SubmissionModel extends Model
             'label'     => 'Secretary / Vice President',
             'roles'     => ['Secretary' => 'Secretary', 'Vice-President' => 'Vice President'],
             'next'      => 'Pending President',
-            'nextLabel' => 'President or Advisor',
+            'nextLabel' => 'President or Adviser',
         ],
         'Pending President' => [
-            'label'     => 'President / Advisor',
-            'roles'     => ['President' => 'President', 'Advisor' => 'Advisor'],
+            'label'     => 'President / Adviser',
+            'roles'     => ['President' => 'President', 'Adviser' => 'Adviser'],
             'next'      => 'Published',
             'nextLabel' => 'the student library',
         ],
@@ -124,7 +124,7 @@ class SubmissionModel extends Model
     public const TRACK_STEPS = [
         'review'    => ['Committee review',    self::REVIEW_STATUSES],
         'officer'   => ['Secretary / VP',      ['Pending Secretary', 'Pending Vice President']],
-        'final'     => ['President / Advisor', ['Pending President', 'Approved']],
+        'final'     => ['President / Adviser', ['Pending President', 'Approved']],
         'published' => ['Published',           ['Published']],
     ];
 
@@ -134,7 +134,7 @@ class SubmissionModel extends Model
         'Secretary'           => 'officer',
         'Vice President'      => 'officer',
         'President'           => 'final',
-        'Advisor'             => 'final',
+        'Adviser'             => 'final',
     ];
 
     /**

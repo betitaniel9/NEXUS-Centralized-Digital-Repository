@@ -213,4 +213,25 @@ final class FileViewerTest extends NexusTestCase
         $this->assertStringStartsWith('inline', $inline);
         $this->assertStringStartsWith('attachment', $download);
     }
+
+    public function testThePopUpPreviewIsServedTheRealFileBytes(): void
+    {
+        // The pop-up loads council/files/{id}/preview, whose viewer fetches council/files/{id}:
+        // that must stream the stored file itself, not just its path
+        $this->loginAs('Secretary');
+        $contents = "%PDF-1.4
+% real bytes " . bin2hex(random_bytes(8)) . "
+";
+        $stored = $this->storedFile('pdf', $contents);
+        $m = $this->createMaterial(['file_name' => 'a.pdf', 'file_path' => $stored], 'Pending Secretary');
+
+        $viewer = $this->get("council/files/{$m['material_id']}/preview?embed=1")->getBody();
+        $this->assertStringContainsString(json_encode(base_url("council/files/{$m['material_id']}")), $viewer);
+        $this->assertStringNotContainsString($stored, $viewer);
+
+        $res = $this->get("council/files/{$m['material_id']}")->response();
+        ob_start();
+        $res->sendBody();
+        $this->assertSame($contents, ob_get_clean());
+    }
 }

@@ -21,7 +21,7 @@ if ($selected !== null) {
     $selState   = section_state($selected['state']);
 
     $remainParts = array_filter([
-        $brokenLeft ? "fix {$brokenLeft} " . ($brokenLeft === 1 ? 'link' : 'links') : null,
+        $brokenLeft ? "replace {$brokenLeft} missing " . ($brokenLeft === 1 ? 'file' : 'files') : null,
         $oldLeft ? "remove {$oldLeft} old " . ($oldLeft === 1 ? 'material' : 'materials') : null,
         $addLeft ? 'add 1 current material' : null,
         $checksLeft ? "finish {$checksLeft} section " . ($checksLeft === 1 ? 'check' : 'checks') : null,
@@ -50,7 +50,7 @@ if ($selected !== null) {
         'note'  => 'Assigned sections',
     ]) ?>
     <?= partial('partials/stat_card', [
-        'label' => 'Broken links left', 'icon' => 'fa-link-slash',
+        'label' => 'Missing files left', 'icon' => 'fa-file-circle-exclamation',
         'value' => stat_value($stats['brokenLeft']),
         'note'  => 'Fix before marking reviewed',
     ]) ?>
@@ -108,9 +108,9 @@ if ($selected !== null) {
 
         <div class="tasks-grid">
             <div>
-                <h3 class="task-group">Broken links to fix</h3>
+                <h3 class="task-group">Missing files to replace</h3>
                 <?php if ($selected['brokenLinks'] === []): ?>
-                    <p class="empty-state empty-sm">No broken links in this section.</p>
+                    <p class="empty-state empty-sm">No missing files in this section.</p>
                 <?php endif; ?>
                 <ul class="task-list">
                     <?php foreach ($selected['brokenLinks'] as $t):
@@ -118,23 +118,22 @@ if ($selected !== null) {
                             'title'     => $t['fileName'],
                             'section'   => $selected['name'],
                             'yearLevel' => $t['yearLevel'],
-                            'link'      => $t['link'],
                             'problem'   => $t['problem'],
-                            'linkUrl'   => base_url('semester-review/link/' . (int) $t['id']),
+                            'replaceUrl' => base_url('semester-review/file/' . (int) $t['id']),
                         ]; ?>
                         <li class="<?= $t['done'] ? 'is-done' : '' ?>">
                             <i class="task-mark fa-<?= $t['done'] ? 'solid fa-circle-check' : 'regular fa-circle' ?>" aria-hidden="true"></i>
                             <div>
                                 <strong><?= esc($t['fileName']) ?></strong>
                                 <span><?= $t['done']
-                                    ? esc($t['doneNote'] ?? 'New download link verified') . ' · ' . esc($t['yearLevel'])
+                                    ? esc($t['doneNote'] ?? 'Replacement file uploaded') . ' · ' . esc($t['yearLevel'])
                                     : esc($t['problem']) . ' · Last checked ' . short_date($t['lastChecked']) . ' · ' . esc($t['yearLevel']) ?></span>
                             </div>
                             <?php if ($t['done']): ?>
                                 <span class="pill pill-soft-green">Done</span>
                             <?php else: ?>
                                 <button type="button" class="sc-btn sc-btn-outline sc-btn-xs" data-modal-open="fixLinkModal"
-                                        data-payload="<?= esc(json_encode($payload), 'attr') ?>">Fix link</button>
+                                        data-payload="<?= esc(json_encode($payload), 'attr') ?>">Upload file</button>
                             <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
@@ -229,60 +228,31 @@ if ($selected !== null) {
 
 <?= $this->section('modals') ?>
 
-<!-- Fix broken link -->
+<!-- Replace a missing file -->
 <dialog class="sc-modal" id="fixLinkModal" aria-labelledby="fixTitle">
-    <form method="post" id="fixLinkForm" data-fill-action="linkUrl">
+    <form method="post" id="fixLinkForm" data-fill-action="replaceUrl" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="modal-head">
             <div>
-                <h2 id="fixTitle">Fix broken link</h2>
-                <p class="modal-sub">Replace the unavailable download link and verify it opens.</p>
+                <h2 id="fixTitle">Upload a replacement file</h2>
+                <p class="modal-sub">The material keeps its title and place in the library; only its file is replaced.</p>
             </div>
             <button type="button" class="modal-x" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
             <p><strong data-fill="title"></strong><br><span class="modal-hint"><span data-fill="section"></span> · <span data-fill="yearLevel"></span></span></p>
+            <p class="note note-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span data-fill="problem"></span>.</p>
             <div class="form-field">
-                <label for="fixCurrent">Current link</label>
-                <input type="text" id="fixCurrent" readonly data-fill-value="link">
-            </div>
-            <p class="note note-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Current link returns: <span data-fill="problem"></span>.</p>
-            <div class="form-field">
-                <label for="fixNew">New link</label>
-                <input type="url" id="fixNew" name="link" required placeholder="https://">
+                <label for="fixFile">New file</label>
+                <input type="file" id="fixFile" name="file" required accept="<?= esc(implode(',', array_map(static fn ($e) => '.' . $e, \App\Libraries\MaterialFiles::ALLOWED_EXT)), 'attr') ?>">
+                <span class="muted field-help"><?= esc(strtoupper(implode(', ', \App\Libraries\MaterialFiles::ALLOWED_EXT))) ?> · max <?= (int) (\App\Libraries\MaterialFiles::MAX_KB / 1024) ?> MB</span>
             </div>
         </div>
         <div class="modal-foot">
             <button type="button" class="sc-btn sc-btn-outline" data-modal-close>Cancel</button>
-            <button type="button" class="sc-btn" data-step="verify">Save and verify link</button>
+            <button type="submit" class="sc-btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> Upload file</button>
         </div>
     </form>
-</dialog>
-
-<!-- Confirm: save and verify link -->
-<dialog class="sc-modal" id="verifyModal" aria-labelledby="verifyTitle">
-    <div class="modal-head">
-        <div>
-            <h2 id="verifyTitle">Save and verify link</h2>
-            <p class="modal-sub">Save the replacement link and verify that it opens?</p>
-        </div>
-        <button type="button" class="modal-x" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-    </div>
-    <div class="modal-body">
-        <div class="file-chip">
-            <i class="fa-regular fa-file" aria-hidden="true"></i>
-            <div><strong data-fill="title"></strong><span><span data-fill="section"></span> · <span data-fill="yearLevel"></span></span></div>
-        </div>
-        <dl class="plain-dl">
-            <dt>Current link</dt><dd data-fill="link"></dd>
-            <dt>New link</dt><dd data-fill="newLink"></dd>
-        </dl>
-        <p>The replacement link will be saved, then verification will run to check that it opens. The new link has not been verified yet.</p>
-    </div>
-    <div class="modal-foot">
-        <button type="button" class="sc-btn sc-btn-outline" data-modal-close>Cancel</button>
-        <button type="button" class="sc-btn" data-submit-form="fixLinkForm">Save and verify link</button>
-    </div>
 </dialog>
 
 <!-- Confirm: remove old material -->

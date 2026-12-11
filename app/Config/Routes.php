@@ -36,7 +36,7 @@ $routes->group('student', ['filter' => 'auth'], static function (RouteCollection
     $routes->post('files/(:num)/save', 'Student::bookmark/$1'); // saving needs an account
 });
 
-// Student Council (SC) side: Admin, Advisor, President, VP, Secretary, Technical Committee
+// Student Council (SC) side: Admin, Adviser, President, VP, Secretary, Technical Committee
 $routes->group('', ['filter' => 'auth:council'], static function (RouteCollection $routes) {
     $routes->get('loading', 'Dashboard::loading');
     $routes->get('dashboard', 'Dashboard::index');
@@ -50,7 +50,7 @@ $routes->group('', ['filter' => 'auth:council'], static function (RouteCollectio
     $routes->get('repository', 'Materials::index');
 });
 
-// User management: Advisor only (UserModel::USER_MANAGER)
+// User management: Adviser only (UserModel::USER_MANAGER)
 $routes->group('', ['filter' => 'auth:users'], static function (RouteCollection $routes) {
     $routes->get('users', 'Users::index');
     $routes->post('users/create', 'Users::create');
@@ -75,7 +75,7 @@ $routes->group('', ['filter' => 'auth:committee'], static function (RouteCollect
     $routes->post('my-sections/(:num)/delete', 'Committee::delete/$1');
 
     $routes->get('semester-review', 'Committee::semester');
-    $routes->post('semester-review/link/(:num)', 'Committee::fixLink/$1');
+    $routes->post('semester-review/file/(:num)', 'Committee::replaceFile/$1');
     $routes->post('semester-review/remove/(:num)', 'Committee::removeMaterial/$1');
     $routes->post('semester-review/section/(:num)/reviewed', 'Committee::markReviewed/$1');
 });

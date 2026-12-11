@@ -65,7 +65,12 @@
                         <td><span class="pill <?= $step['class'] ?>"><?= esc($step['label']) ?></span></td>
                         <td class="num">
                             <?php if (! $m['missing']): ?>
-                                <a href="<?= esc($m['viewUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-xs" target="_blank" rel="noopener">View<span class="visually-hidden"> <?= esc($m['fileName']) ?> (new tab)</span></a>
+                                <?php if ($m['fileType'] === 'link'): ?>
+                                    <a href="<?= esc($m['viewUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-xs" target="_blank" rel="noopener">Open link<span class="visually-hidden"> <?= esc($m['fileName']) ?> (new tab)</span></a>
+                                <?php else: ?>
+                                    <a href="<?= esc($m['viewUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-xs"
+                                       <?= file_preview_attrs($m['viewUrl'], $m['fileName'], $m['fileType'], $m['repository'] . ' · ' . $m['yearLevel'], $step['label']) ?>>View<span class="visually-hidden"> <?= esc($m['fileName']) ?></span></a>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                     </tr>

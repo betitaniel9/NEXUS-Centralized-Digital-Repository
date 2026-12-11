@@ -32,16 +32,63 @@ abstract class CouncilController extends BaseController
      */
     protected function render(string $view, string $active, string $pageTitle, string $pageDesc, array $data = []): string
     {
+        $roles = session()->get('roles') ?? [];
+
         return view($view, $data + [
+            // Sidebar: number badges (work waiting for this user) and their step in the approval flow
+            'navCounts' => $this->navCounts($roles),
+            'flowStep'  => self::flowStep($roles),
             'active'    => $active,
             'pageTitle' => $pageTitle,
             'pageDesc'  => $pageDesc,
             'roleName'  => session()->get('council_role') ?? 'Student Council',
             'firstName' => session()->get('first_name'),
-            // The Advisor (user manager) gets the "Users" page in the sidebar
+            // The Adviser (user manager) gets the "Users" page in the sidebar
             'canManageUsers' => \App\Models\UserModel::canManageUsers(session()->get('roles') ?? []),
             // Committee sidebar footer, e.g. '1st semester · AY 2026–2027' (worked out from the date)
             'workspaceTerm' => \App\Libraries\SemesterReview::term()['label'],
         ]);
+    }
+
+    /**
+     * Where this user works in the flow: Committee review → Secretary / VP → President / Adviser → Published.
+     * 'review' | 'officer' | 'final' | 'all' (Admin may act at any step) | null
+     *
+     * @param list<string> $roles
+     */
+    public static function flowStep(array $roles): ?string
+    {
+        return match (true) {
+            in_array('Admin', $roles, true)                                   => 'all',
+            in_array('Technical Committee', $roles, true)                     => 'review',
+            array_intersect(['Secretary', 'Vice-President'], $roles) !== []   => 'officer',
+            array_intersect(['President', 'Adviser'], $roles) !== []          => 'final',
+            default                                                           => null,
+        };
+    }
+
+    /**
+     * Sidebar badges: files waiting for this user (Review queue for the Committee, Approval for the officers).
+     *
+     * @param list<string> $roles
+     * @return array<string, int> nav key => count
+     */
+    protected function navCounts(array $roles): array
+    {
+        try {
+            $model = new \App\Models\SubmissionModel();
+
+            if (session()->get('council_role') === 'Technical Committee') {
+                return ['review' => count($model->reviewQueue())];
+            }
+
+            $stages = array_keys(\App\Models\SubmissionModel::stagesFor($roles));
+
+            return $stages === [] ? [] : ['approval' => count($model->waitingAt($stages))];
+        } catch (\Throwable $e) {
+            log_message('error', 'Sidebar counts: ' . $e->getMessage());
+
+            return []; // the badges are a nicety; never break the page for them
+        }
     }
 }

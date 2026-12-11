@@ -2,17 +2,17 @@
 <?= $this->section('content') ?>
 <?php
 /**
- * Users (Advisor only): accounts, their roles, add a council member, change roles,
+ * Users (Adviser only): accounts, their roles, add a council member, change roles,
  * block / deactivate / reactivate accounts.
  * @var string       $status   Status filter ('' | active | blocked | deactivated)
  * @var int          $inactive Blocked + deactivated accounts
  * @var list<array> $list   UserModel::listWithRoles()
- * @var list<string> $roles Roles the Advisor may give (UserModel::MANAGEABLE_ROLES)
+ * @var list<string> $roles Roles the Adviser may give (UserModel::MANAGEABLE_ROLES)
  * @var string       $manager The role that manages users (UserModel::USER_MANAGER)
  */
 $rolePill = static fn (string $r) => match ($r) {
     'Admin'               => 'pill-red',
-    'Advisor'             => 'pill-blue',
+    'Adviser'             => 'pill-blue',
     'President'           => 'pill-blue',
     'Vice-President'      => 'pill-teal',
     'Secretary'           => 'pill-amber',
@@ -222,8 +222,8 @@ $statusPill = static fn (string $s) => match ($s) {
 <?php
 // What each role can do (shown next to the checkboxes)
 $roleHelp = [
-    'Advisor'             => 'Final approval and publishing (with the President); manages users',
-    'President'           => 'Final approval and publishing (with the Advisor)',
+    'Adviser'             => 'Final approval and publishing (with the President); manages users',
+    'President'           => 'Final approval and publishing (with the Adviser)',
     'Vice-President'      => 'First approval after the committee (with the Secretary)',
     'Secretary'           => 'First approval after the committee (with the Vice President)',
     'Technical Committee' => 'Reviews files, sends accepted ones for approval, manages sections',
@@ -420,6 +420,12 @@ $oldRoles = (array) old('roles');
     (function () {
         let opener = null;
 
+        // This script runs again when council-nav.js swaps the page in: drop the last run's page-wide listeners
+        window.__usersPage?.abort();
+        window.__usersPage = new AbortController();
+        const signal = window.__usersPage.signal;
+        document.addEventListener('sc:leave', () => window.__usersPage.abort(), { once: true, signal });
+
         function open(dialog, btn) {
             opener = btn || null;
             dialog.showModal();
@@ -437,7 +443,7 @@ $oldRoles = (array) old('roles');
             const roles = data.roles || [];
             dialog.querySelectorAll('input[name="roles[]"]').forEach(box => {
                 box.checked = roles.includes(box.value);
-                // Your own user-manager (Advisor) role can't be removed (the server checks this too)
+                // Your own user-manager (Adviser) role can't be removed (the server checks this too)
                 const locked = data.isMe && box.value === <?= json_encode($manager) ?>;
                 box.disabled = locked;
                 box.closest('.role-option').classList.toggle('is-locked', locked);
@@ -532,8 +538,8 @@ $oldRoles = (array) old('roles');
             if (Date.now() - openedAt < 300) return;
             if (e.target instanceof Element && e.target.closest('.row-menu-list')) return;
             closeMenus();
-        }, true);
-        window.addEventListener('resize', () => closeMenus());
+        }, { capture: true, signal });
+        window.addEventListener('resize', () => closeMenus(), { signal });
 
         rowMenus.forEach(menu => {
             const toggle = menu.querySelector('.row-menu-btn');
@@ -568,8 +574,8 @@ $oldRoles = (array) old('roles');
             });
         });
 
-        document.addEventListener('click', e => { if (!e.target.closest('[data-row-menu], .row-menu-list')) closeMenus(); });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+        document.addEventListener('click', e => { if (!e.target.closest('[data-row-menu], .row-menu-list')) closeMenus(); }, { signal });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); }, { signal });
 
         document.querySelectorAll('dialog.sc-modal').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));

@@ -17,7 +17,7 @@ final class AccessControlTest extends NexusTestCase
     private const COMMITTEE_POSTS = [
         'review/1/accept', 'review/1/return', 'my-sections/upload', 'my-sections/subjects',
         'my-sections/repositories', 'my-sections/repositories/1/update', 'my-sections/repositories/1/delete',
-        'my-sections/1/update', 'my-sections/1/delete', 'semester-review/link/1',
+        'my-sections/1/update', 'my-sections/1/delete', 'semester-review/file/1',
         'semester-review/remove/1', 'semester-review/section/1/reviewed',
     ];
 
@@ -87,7 +87,7 @@ final class AccessControlTest extends NexusTestCase
     public static function nonCommitteeCouncilRoles(): array
     {
         $rows = [];
-        foreach (['Admin', 'Advisor', 'President', 'Vice-President', 'Secretary'] as $role) {
+        foreach (['Admin', 'Adviser', 'President', 'Vice-President', 'Secretary'] as $role) {
             foreach (array_merge(self::COMMITTEE_PAGES, self::COMMITTEE_POSTS) as $path) {
                 $rows["{$role} → {$path}"] = [$role, $path];
             }

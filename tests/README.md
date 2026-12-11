@@ -38,7 +38,7 @@ C:\softwares\xampp\mysql\bin\mysqldump.exe -uroot --no-data --skip-comments --co
 | `Feature/ContributorAndReactionsTest.php` | "My submissions" tracker, likes (guests too, kept per browser, moved to the account on sign-in), bookmarks ("Saved", sign-in only), "Most liked" sort |
 | `Feature/CommitteeTest.php` | review accept/return, upload, subjects, delete, semester review (fix link, remove old, mark reviewed), committee dashboard, preview watermark code |
 | `Feature/CouncilPagesTest.php` | council Dashboard, Submissions (tracking) and Repository (filters, stats) show database data |
-| `Feature/ApprovalFlowTest.php` | (Secretary or VP) → (President or Advisor), wrong-stage protection, full journey to the library |
+| `Feature/ApprovalFlowTest.php` | (Secretary or VP) → (President or Adviser), wrong-stage protection, full journey to the library |
 | `Feature/LibraryStructureSeederTest.php` | the sections / year levels seeder |
 
 `_support/NexusTestCase.php` has the helpers: `loginAs('Secretary')`, `createUser()`, `createMaterial([...], 'Pending President')`,

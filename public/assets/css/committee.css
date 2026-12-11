@@ -1429,3 +1429,718 @@ dialog.modal-xl {
     opacity: 0.55;
     cursor: not-allowed;
 }
+
+/* =========================================================
+   Library files (My sections): rail + repository head + status tabs
+   ========================================================= */
+.sc-btn-lg {
+    padding: 11px 18px;
+    font-size: 13.5px;
+}
+
+.lib-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.lib-rail {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.lib-main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.lib-main > .sc-filters,
+.lib-main > .panel {
+    margin: 0;
+}
+
+.rail-card {
+    padding: 14px;
+}
+
+.rail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rail-head h2 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.rail-sub {
+    display: block;
+    margin: 2px 0 10px !important;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.rail-add {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: #ffffff;
+    color: var(--navy);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rail-add:hover {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #ffffff;
+}
+
+.rail-add:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+}
+
+.rail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rail-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.rail-link i {
+    width: 18px;
+    text-align: center;
+    color: var(--blue);
+}
+
+.rail-link span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-link em {
+    flex: none;
+    min-width: 26px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--panel-gray);
+    color: var(--muted);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+    text-align: center;
+}
+
+.rail-link:hover {
+    background: var(--tint);
+}
+
+.rail-link.is-current {
+    background: var(--navy);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.rail-link.is-current i {
+    color: var(--sky);
+}
+
+.rail-link.is-current em {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.rail-link:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 1px;
+}
+
+.rail-semester {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text);
+    text-decoration: none;
+    transition: box-shadow 0.15s ease, transform 0.15s var(--ease);
+}
+
+.rail-semester:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-1px);
+}
+
+.rail-semester .rail-sub {
+    margin: 0 !important;
+}
+
+.rail-semester-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--navy);
+}
+
+.rail-semester-go {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue);
+}
+
+/* Repository header */
+.repo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 16px;
+    padding: 16px 18px;
+}
+
+.repo-head-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--navy), var(--blue));
+    color: #ffffff;
+    font-size: 20px;
+}
+
+.repo-head-text {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.repo-head-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.repo-head-crumb i {
+    font-size: 8px;
+}
+
+.repo-head-text h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.repo-head-text p:last-child {
+    margin-top: 2px !important;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.repo-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Status tabs */
+.status-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: var(--shadow-sm);
+}
+
+.status-tab {
+    display: inline-flex;
+    flex: 1 1 140px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.status-tab em {
+    min-width: 24px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--panel-gray);
+    color: var(--text);
+    font-size: 11.5px;
+    font-style: normal;
+    text-align: center;
+}
+
+.status-tab:hover {
+    background: var(--tint-2);
+    color: var(--text);
+}
+
+.status-tab.is-current {
+    background: var(--navy);
+    color: #ffffff;
+}
+
+.status-tab.is-current em {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+.status-active i   { color: var(--green); }
+.status-review i   { color: var(--amber); }
+.status-returned i { color: var(--red); }
+.status-tab.is-current i { color: inherit; }
+
+.status-tab:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+}
+
+/* "Where students find it" path in the table */
+.lib-path {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    font-size: 12px;
+    color: var(--text);
+}
+
+.lib-path i {
+    font-size: 8px;
+    color: var(--line-strong);
+}
+
+.lib-path span:last-child {
+    color: var(--muted);
+}
+
+.lib-table .cell-meta {
+    display: block;
+    margin-top: 2px;
+}
+
+/* Empty repository: big "add" target */
+.drop-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 36px 16px;
+    border: 2px dashed var(--line-strong);
+    border-radius: 12px;
+    background: var(--tint-2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.drop-empty i {
+    font-size: 30px;
+    color: var(--blue);
+}
+
+.drop-empty strong {
+    font-size: 15px;
+    color: var(--navy);
+}
+
+.drop-empty:hover,
+.drop-empty:focus-visible {
+    border-color: var(--blue);
+    background: var(--tint);
+    outline: none;
+}
+
+/* Whole-page drop overlay */
+.drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(12, 51, 71, 0.6);
+    backdrop-filter: blur(3px);
+    pointer-events: none;
+}
+
+.drop-overlay > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 56px;
+    border: 3px dashed var(--sky);
+    border-radius: 18px;
+    background: #ffffff;
+    color: var(--muted);
+    text-align: center;
+}
+
+.drop-overlay i {
+    font-size: 40px;
+    color: var(--blue);
+}
+
+.drop-overlay strong {
+    font-size: 18px;
+    color: var(--navy);
+}
+
+@media (max-width: 1080px) {
+    .lib-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lib-rail {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    }
+}
+
+/* =========================================================
+   Add files dialog
+   ========================================================= */
+dialog.modal-lg {
+    width: min(640px, calc(100% - 32px));
+}
+
+.upload-modal .modal-body {
+    gap: 14px;
+}
+
+.up-step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.up-step legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.up-num {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #ffffff;
+    font-size: 11.5px;
+}
+
+.up-switch {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--panel-gray);
+}
+
+.up-switch label {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.up-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.up-switch label:has(input:checked) {
+    background: #ffffff;
+    color: var(--navy);
+    box-shadow: var(--shadow-sm);
+}
+
+.up-switch label:has(input:focus-visible) {
+    outline: 2px solid var(--sky);
+}
+
+.dropzone {
+    display: block;
+    border: 2px dashed var(--line-strong);
+    border-radius: 12px;
+    background: var(--tint-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dropzone:hover,
+.dropzone.is-over {
+    border-color: var(--blue);
+    background: var(--tint);
+}
+
+.dropzone:focus-within {
+    border-color: var(--sky);
+    box-shadow: var(--ring);
+}
+
+.dropzone.has-file {
+    border-style: solid;
+    border-color: var(--line);
+    background: #ffffff;
+}
+
+.dropzone-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 26px 16px;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.dropzone-empty i {
+    font-size: 30px;
+    color: var(--blue);
+}
+
+.dropzone-empty strong {
+    font-size: 14px;
+    color: var(--navy);
+}
+
+.dropzone-empty u {
+    color: var(--blue);
+}
+
+.dropzone-file {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+}
+
+.dropzone-file > i {
+    font-size: 24px;
+    color: var(--blue);
+}
+
+.dropzone-file > span:nth-child(2) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.dropzone-file strong {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropzone-file span span {
+    font-size: 11.5px;
+    color: var(--soft-green);
+}
+
+.up-error {
+    margin-top: 6px !important;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--soft-red);
+}
+
+.up-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--tint);
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.up-path > i:first-child {
+    color: var(--blue);
+}
+
+.up-path i.fa-chevron-right {
+    font-size: 8px;
+}
+
+.up-path strong {
+    color: var(--navy);
+}
+
+.up-path strong.is-unset {
+    color: var(--soft-amber);
+    font-style: italic;
+    font-weight: 500;
+}
+
+.up-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.up-next-label {
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.up-next ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.up-next li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--panel-gray);
+}
+
+.up-next li + li {
+    position: relative;
+    margin-left: 14px;
+}
+
+.up-next li + li::before {
+    content: "→";
+    position: absolute;
+    left: -16px;
+    color: var(--muted);
+}
+
+.up-next li.is-done {
+    background: var(--soft-green-bg);
+    color: var(--soft-green);
+    font-weight: 600;
+}
+
+@media (max-width: 560px) {
+    .up-switch {
+        display: flex;
+    }
+
+    .upload-modal .form-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Phones / tablets: repositories become a row of chips on top; subjects + semester go below the files */
+@media (max-width: 1080px) {
+    .lib-layout {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .lib-rail {
+        display: contents;
+    }
+
+    .lib-rail > .rail-card:first-child { order: 0; }
+    .lib-main                          { order: 1; }
+    .lib-rail > .rail-card             { order: 2; }
+
+    .lib-rail > .rail-card:first-child .rail-list {
+        flex-direction: row;
+        gap: 6px;
+        margin: 0 -14px;
+        padding: 0 14px 4px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .lib-rail > .rail-card:first-child .rail-link {
+        flex: none;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 12px;
+    }
+
+    .lib-rail > .rail-card:first-child .rail-link span {
+        overflow: visible;
+    }
+}
+
+@media (max-width: 560px) {
+    .upload-modal .modal-foot .sc-btn {
+        flex: 1;
+        white-space: normal;
+    }
+}

@@ -15,7 +15,7 @@ class UserModel extends Model
      */
     public const COUNCIL_ROLES = [
         'Admin',
-        'Advisor',
+        'Adviser',
         'President',
         'Vice-President',
         'Secretary',
@@ -27,7 +27,7 @@ class UserModel extends Model
      * Admin is left out: Admin accounts are managed outside the app and can't be edited there.
      */
     public const MANAGEABLE_ROLES = [
-        'Advisor',
+        'Adviser',
         'President',
         'Vice-President',
         'Secretary',
@@ -63,7 +63,7 @@ class UserModel extends Model
     }
 
     /** The role that manages accounts and roles on the Users page. */
-    public const USER_MANAGER = 'Advisor';
+    public const USER_MANAGER = 'Adviser';
 
     /** @param list<string> $roles */
     public static function canManageUsers(array $roles): bool
@@ -141,7 +141,7 @@ class UserModel extends Model
         return $db->transStatus() ? $userId : false;
     }
 
-    // ---------------------------------------------------------------- user management (Advisor)
+    // ---------------------------------------------------------------- user management (Adviser)
 
     /** @return array<string, int> role_name => role_id */
     public function roleIds(): array
@@ -349,7 +349,7 @@ class UserModel extends Model
     }
 
     /**
-     * Creates an account with the given roles (used by the Advisor for council members).
+     * Creates an account with the given roles (used by the Adviser for council members).
      * $data['password'] is the plain password; it is hashed here.
      *
      * @param list<string> $roleNames

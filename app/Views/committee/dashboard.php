@@ -12,11 +12,42 @@ $ratio = fn ($a, $b) => $a === null || $b === null ? '—' : number_format($a) .
     <div>
         <h2 class="page-head-title">Your committee at a glance</h2>
         <p class="page-head-sub">
-            <?= esc($weekLabel) ?><?= $stats['sectionsTotal'] !== null ? ' · ' . number_format($stats['sectionsTotal']) . ' assigned sections' : '' ?>
+            <?= esc($weekLabel) ?><?= $stats['sectionsTotal'] !== null ? ' · ' . number_format($stats['sectionsTotal']) . ' repositories' : '' ?>
         </p>
     </div>
-    <a href="<?= base_url('review') ?>" class="sc-btn"><i class="fa-solid fa-play" aria-hidden="true"></i> Start reviewing</a>
 </div>
+
+<!-- What to do next: the three jobs of the committee -->
+<?php $toReview = (int) ($stats['toReview'] ?? 0); $overdue = (int) ($stats['overdue'] ?? 0); ?>
+<section class="action-row" aria-label="What to do next">
+    <a href="<?= base_url('review') ?>" class="sc-card action-card<?= $toReview > 0 ? ' is-hot' : '' ?>">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-check"></i></span>
+        <span class="action-text">
+            <span class="action-step">Step 1 · Review</span>
+            <strong><?= $toReview > 0 ? $toReview . ' ' . ($toReview === 1 ? 'file is' : 'files are') . ' waiting' : 'Review queue is clear' ?></strong>
+            <span><?= $overdue > 0 ? $overdue . ' waiting more than 5 days. Start with the oldest.' : 'Check what students shared, then accept or return it.' ?></span>
+        </span>
+        <span class="action-go"><?= $toReview > 0 ? 'Start reviewing' : 'Open queue' ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a href="<?= base_url('my-sections') ?>" class="sc-card action-card">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+        <span class="action-text">
+            <span class="action-step">Add to the library</span>
+            <strong>Upload checked files</strong>
+            <span>Your uploads skip review and go straight to the Secretary / VP.</span>
+        </span>
+        <span class="action-go">Library files <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a href="<?= base_url('semester-review') ?>" class="sc-card action-card">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+        <span class="action-text">
+            <span class="action-step">Upkeep</span>
+            <strong><?= $stats['sectionsTotal'] !== null ? (int) $stats['sectionsDone'] . ' of ' . (int) $stats['sectionsTotal'] . ' repositories checked' : 'Semester review' ?></strong>
+            <span><?= (int) ($stats['brokenLinks'] ?? 0) ?> missing files · <?= (int) ($stats['oldMaterials'] ?? 0) ?> old files to clear</span>
+        </span>
+        <span class="action-go">Semester review <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+</section>
 
 <section class="stat-row" aria-label="Review summary">
     <?= partial('partials/stat_card', [
@@ -48,7 +79,7 @@ $ratio = fn ($a, $b) => $a === null || $b === null ? '—' : number_format($a) .
         'note'  => $stats['activeFiles'] === null ? 'In your assigned sections' : number_format($stats['activeFiles']) . ' active materials',
     ]) ?>
     <?= partial('partials/stat_card', [
-        'label' => 'Broken links', 'icon' => 'fa-link-slash',
+        'label' => 'Missing files', 'icon' => 'fa-file-circle-exclamation',
         'value' => stat_value($stats['brokenLinks']),
         'note'  => $stats['brokenSections'] === null ? 'Links that need fixing' : 'Across ' . number_format($stats['brokenSections']) . ' sections',
     ]) ?>
@@ -104,7 +135,7 @@ $ratio = fn ($a, $b) => $a === null || $b === null ? '—' : number_format($a) .
             <div class="table-wrap">
                 <table class="sc-table">
                     <thead>
-                        <tr><th>Section</th><th class="num">Files</th><th class="num">Broken</th><th class="num">Old</th><th>Semester review</th></tr>
+                        <tr><th>Section</th><th class="num">Files</th><th class="num">Missing</th><th class="num">Old</th><th>Semester review</th></tr>
                     </thead>
                     <tbody>
                         <?php if ($sections === []): ?>

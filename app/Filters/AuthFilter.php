@@ -12,9 +12,9 @@ use CodeIgniter\HTTP\ResponseInterface;
  * 'auth'         → must be signed in.
  * 'auth:council' → must be signed in AND have a Student Council role.
  * 'auth:committee' → must be signed in AND have the Technical Committee role.
- * 'auth:users'   → must be signed in AND be the user manager (UserModel::USER_MANAGER, the Advisor).
+ * 'auth:users'   → must be signed in AND be the user manager (UserModel::USER_MANAGER, the Adviser).
  *
- * Roles are re-read from the database on every protected request, so a role the Advisor
+ * Roles are re-read from the database on every protected request, so a role the Adviser
  * gives or takes away applies right away, not only after that person signs in again.
  */
 class AuthFilter implements FilterInterface

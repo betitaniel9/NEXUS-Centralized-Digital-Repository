@@ -29,7 +29,7 @@ if (! function_exists('submission_step')) {
             'Under Technical Review' => ['label' => 'Committee Review',    'class' => 'pill-amber', 'group' => 'review'],
             'Pending Secretary'      => ['label' => 'Secretary / VP',      'class' => 'pill-blue',  'group' => 'approval'],
             'Pending Vice President' => ['label' => 'Vice President',      'class' => 'pill-blue',  'group' => 'approval'], // old flow, no longer used
-            'Pending President'      => ['label' => 'President / Advisor', 'class' => 'pill-blue',  'group' => 'approval'],
+            'Pending President'      => ['label' => 'President / Adviser', 'class' => 'pill-blue',  'group' => 'approval'],
             'Approved'               => ['label' => 'Ready to Publish',    'class' => 'pill-teal',  'group' => 'approval'],
             'Published'              => ['label' => 'Published',           'class' => 'pill-green', 'group' => 'published'],
             'Rejected',
@@ -130,7 +130,7 @@ if (! function_exists('material_state')) {
     {
         return match ($state) {
             'active' => ['label' => 'Active',      'class' => 'pill-soft-green'],
-            'broken' => ['label' => 'Broken link', 'class' => 'pill-soft-red'],
+            'broken' => ['label' => 'Missing file', 'class' => 'pill-soft-red'],
             'old'    => ['label' => 'Old',         'class' => 'pill-soft-amber'],
             default  => ['label' => ucfirst($state), 'class' => 'pill-gray'],
         };
@@ -189,7 +189,7 @@ if (! function_exists('file_icon')) {
 if (! function_exists('review_pill')) {
     /**
      * Where a committee upload is in the approval flow (submissions.submission_status → pill).
-     * Committee → Secretary or Vice President → President or Advisor → Published.
+     * Committee → Secretary or Vice President → President or Adviser → Published.
      *
      * @return array{label: string, class: string}
      */
@@ -201,12 +201,39 @@ if (! function_exists('review_pill')) {
             'Under Technical Review' => ['label' => 'With Committee',        'class' => 'pill-soft-blue'],
             'Pending Secretary'      => ['label' => 'With Secretary / VP',    'class' => 'pill-soft-amber'],
             'Pending Vice President' => ['label' => 'With Vice President',   'class' => 'pill-soft-amber'], // old flow, no longer used
-            'Pending President'      => ['label' => 'With President / Advisor', 'class' => 'pill-soft-amber'],
+            'Pending President'      => ['label' => 'With President / Adviser', 'class' => 'pill-soft-amber'],
             'Approved'               => ['label' => 'Approved',              'class' => 'pill-soft-blue'],
             'Revision Required',
             'Rejected'               => ['label' => 'Returned',              'class' => 'pill-soft-red'],
             'Archived'               => ['label' => 'Archived',              'class' => 'pill-gray'],
             default                 => ['label' => $status,                 'class' => 'pill-gray'],
         };
+    }
+}
+
+if (! function_exists('file_preview_attrs')) {
+    /**
+     * Attributes that make a "View" button open the file preview pop-up (partials/file_preview.php)
+     * instead of a new tab. $previewUrl is council/files/{id}/preview; its download URL is worked out from it.
+     */
+    function file_preview_attrs(string $previewUrl, string $title, ?string $type, string $path = '', string $meta = ''): string
+    {
+        $download = preg_replace('#/preview$#', '', $previewUrl) . '?download=1';
+        $attrs    = [
+            'data-file-preview' => '',
+            'data-url'          => $previewUrl,
+            'data-download'     => $download,
+            'data-title'        => $title,
+            'data-path'         => $path,
+            'data-type'         => strtoupper((string) $type) ?: 'FILE',
+            'data-kind'         => file_icon($type)['kind'],
+            'data-meta'         => $meta,
+        ];
+
+        return implode(' ', array_map(
+            static fn ($k, $v) => $v === '' && $k !== 'data-file-preview' ? '' : $k . '="' . esc($v, 'attr') . '"',
+            array_keys($attrs),
+            $attrs
+        ));
     }
 }

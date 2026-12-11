@@ -401,7 +401,7 @@ foreach ($categories as $c) {
                         <span class="lib-share-num" aria-hidden="true">3</span>
                         <div>
                             <strong>Follow the review</strong>
-                            <span>"My submissions" shows each step: Committee, Secretary / VP, President / Advisor, then published.</span>
+                            <span>"My submissions" shows each step: Committee, Secretary / VP, President / Adviser, then published.</span>
                         </div>
                     </li>
                 </ol>

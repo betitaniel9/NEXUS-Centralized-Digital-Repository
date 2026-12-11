@@ -20,12 +20,6 @@ class Nexus extends BaseConfig
      */
     public string $officeConverter = '';
 
-    /**
-     * Semester review → "Fix link": open the new download link first and refuse it if it fails
-     * (HTTP error, timeout). Turn off where the server has no internet access (and in tests).
-     */
-    public bool $verifyLinks = true;
-
     /** How many notes one student account may share per hour, to stop spam. */
     public int $sharesPerHour = 5;
 

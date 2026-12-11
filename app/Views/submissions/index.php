@@ -27,6 +27,9 @@ foreach ($submissions as $i => $s) {
         'stepLabel'  => $step['label'],
         'stepClass'  => $step['class'],
         'fileUrl'    => $s['fileUrl'] ?? null,
+        'downloadUrl' => $s['downloadUrl'] ?? null,
+        'fileType'   => $s['fileType'] ?? '',
+        'fileKind'   => file_icon($s['fileType'] ?? '')['kind'],
         'tracking'   => $s['tracking'] ?? [],
     ];
 }
@@ -91,7 +94,7 @@ foreach ($submissions as $i => $s) {
             <ol class="timeline" data-d="tracking"></ol>
 
             <div class="detail-actions">
-                <a class="sc-btn sc-btn-outline" data-d="fileUrl" target="_blank" rel="noopener">View File</a>
+                <a class="sc-btn sc-btn-outline" data-d="fileUrl">View File</a>
                 <a class="sc-btn" href="<?= base_url('approval') ?>">Open in Approval</a>
             </div>
         </div>

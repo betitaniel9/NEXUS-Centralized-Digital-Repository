@@ -17,7 +17,7 @@ final class CouncilPagesTest extends NexusTestCase
     private function decide(int $submissionId, int $approverId, string $stage, string $decision = 'Approved', ?string $remarks = null): void
     {
         $role = ['Technical Committee' => 'Technical Committee', 'Secretary' => 'Secretary', 'Vice President' => 'Vice-President',
-                 'President' => 'President', 'Advisor' => 'Advisor'][$stage];
+                 'President' => 'President', 'Adviser' => 'Adviser'][$stage];
         $this->db->table('approvals')->insert([
             'submission_id' => $submissionId, 'approver_id' => $approverId, 'role_id' => $this->roleId($role),
             'approval_stage' => $stage, 'decision' => $decision, 'remarks' => $remarks, 'reviewed_at' => date('Y-m-d H:i:s'),
@@ -90,7 +90,7 @@ final class CouncilPagesTest extends NexusTestCase
         $this->db->query('UPDATE submissions SET updated_at = NOW() - INTERVAL 9 DAY WHERE submission_id = ?', [$m['submission_id']]);
         $this->createMaterial(['title' => 'Fresh File'], 'Pending President');
 
-        $this->loginAs('Advisor');
+        $this->loginAs('Adviser');
         $body = $this->get('dashboard')->getBody();
 
         $this->assertStringContainsString('Stuck File', $body);

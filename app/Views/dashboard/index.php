@@ -13,7 +13,40 @@ $acceptedPct  = $reviewTotal ? round($review['accepted'] / $reviewTotal * 100) :
 $returnedPct  = $reviewTotal ? 100 - $acceptedPct : null;
 
 $plusNote = fn ($n, string $suffix, string $empty) => $n === null ? $empty : '+' . number_format($n) . ' ' . $suffix;
+$mine     = (int) ($navCounts['approval'] ?? 0);
+$late     = count($waiting);
 ?>
+
+<!-- What to do next -->
+<section class="action-row" aria-label="What to do next">
+    <a href="<?= base_url('approval') ?>" class="sc-card action-card<?= $mine > 0 ? ' is-hot' : '' ?>">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-certificate"></i></span>
+        <span class="action-text">
+            <span class="action-step">Your work</span>
+            <strong><?= $mine > 0 ? $mine . ' ' . ($mine === 1 ? 'file needs' : 'files need') . ' your decision' : 'Nothing waiting for you' ?></strong>
+            <span><?= $mine > 0 ? 'Open each file, then approve it or return it with remarks.' : 'New files appear here after the step before yours.' ?></span>
+        </span>
+        <span class="action-go"><?= $mine > 0 ? 'Review now' : 'Open approvals' ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a href="<?= base_url('submissions') ?>" class="sc-card action-card">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-route"></i></span>
+        <span class="action-text">
+            <span class="action-step">Track</span>
+            <strong>Where is each file?</strong>
+            <span><?= $late > 0 ? $late . ' stuck at one step for more than 5 days.' : 'See every submission and the step it is at.' ?></span>
+        </span>
+        <span class="action-go">Submissions <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a href="<?= base_url('repository') ?>" class="sc-card action-card">
+        <span class="action-icon" aria-hidden="true"><i class="fa-solid fa-box-archive"></i></span>
+        <span class="action-text">
+            <span class="action-step">Library</span>
+            <strong><?= stat_value($stats['published']) ?> published files</strong>
+            <span>Browse everything students can see.</span>
+        </span>
+        <span class="action-go">Repository <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </a>
+</section>
 
 <div class="dash-grid">
     <!-- ================= Left column ================= -->
@@ -32,7 +65,7 @@ $plusNote = fn ($n, string $suffix, string $empty) => $n === null ? $empty : '+'
             <?= partial('partials/stat_card', [
                 'label' => 'Pending Approval', 'icon' => 'fa-clock',
                 'value' => stat_value($stats['pendingApproval']),
-                'note'  => 'With Secretary / VP or President / Advisor',
+                'note'  => 'With Secretary / VP or President / Adviser',
             ]) ?>
             <?= partial('partials/stat_card', [
                 'label' => 'Student Contributors', 'icon' => 'fa-user',

@@ -296,7 +296,7 @@
         $stages = [
             ['1', 'Stage 1', 'Committee',      'Checks if it is original, handwritten and accurate.'],
             ['2', 'Stage 2', 'Secretary or VP',      'Official approval by either officer.'],
-            ['3', 'Stage 3', 'President or Advisor', 'Final approval.'],
+            ['3', 'Stage 3', 'President or Adviser', 'Final approval.'],
         ];
     ?>
     <section id="quality-check" class="qc-section" data-bg-speed="0.45">
@@ -379,7 +379,7 @@
                 'alt'   => 'CICS Student Council logo',
                 'role'  => 'Student Council',
                 'key'   => 'council',
-                'desc'  => 'Secretary, Vice President, President and Advisor. Approve materials and monitor the system.',
+                'desc'  => 'Secretary, Vice President, President and Adviser. Approve materials and monitor the system.',
             ],
             [
                 'theme' => 'id-teal-light',

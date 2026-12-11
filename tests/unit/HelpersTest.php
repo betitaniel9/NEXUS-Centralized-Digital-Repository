@@ -46,7 +46,7 @@ final class HelpersTest extends CIUnitTestCase
     public function testReviewPill(): void
     {
         $this->assertSame('With Secretary / VP', review_pill('Pending Secretary')['label']);
-        $this->assertSame('With President / Advisor', review_pill('Pending President')['label']);
+        $this->assertSame('With President / Adviser', review_pill('Pending President')['label']);
         $this->assertSame('Returned', review_pill('Revision Required')['label']);
         $this->assertSame('Published', review_pill('Published')['label']);
         $this->assertSame('Weird', review_pill('Weird')['label']);
@@ -89,7 +89,7 @@ final class HelpersTest extends CIUnitTestCase
 
     public function testMaterialAndSectionState(): void
     {
-        $this->assertSame('Broken link', material_state('broken')['label']);
+        $this->assertSame('Missing file', material_state('broken')['label']);
         $this->assertSame('Archived', material_state('archived')['label']);
         $this->assertSame('Reviewed', section_state('reviewed')['label']);
         $this->assertSame('In progress', section_state('anything')['label']);

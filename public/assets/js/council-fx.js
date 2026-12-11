@@ -15,17 +15,6 @@
     const MAX_STAGGER = 14;
     const setIndex = (els) => els.forEach((el, i) => el.style.setProperty('--i', Math.min(i, MAX_STAGGER)));
 
-    /* ---------- Stagger indexes ---------- */
-    document.querySelectorAll('.file-grid, .section-cards').forEach(grid => setIndex(Array.from(grid.children)));
-    document.querySelectorAll('.sc-table tbody').forEach(tb => setIndex(Array.from(tb.rows)));
-    document.querySelectorAll('.activity-list, .line-list, .reason-list, .remark-list, .task-list')
-        .forEach(list => setIndex(Array.from(list.children)));
-    document.querySelectorAll('.month-chart, .year-chart').forEach(chart => {
-        Array.from(chart.children).forEach((col, i) => {
-            col.querySelectorAll('.vbar').forEach(bar => bar.style.setProperty('--i', i));
-        });
-    });
-
     /* ---------- Count-up on stat numbers ---------- */
     const NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
     const easeOut = t => 1 - Math.pow(1 - t, 3);
@@ -71,11 +60,6 @@
         }, delay);
     }
 
-    document.querySelectorAll('.stat-value').forEach((value, i) => {
-        value.childNodes.forEach(node => {
-            if (node.nodeType === Node.TEXT_NODE && /\d/.test(node.textContent)) countUp(node, 200 + i * 60);
-        });
-    });
 
     /* ---------- Click ripple (buttons and tabs; not the sidebar links, which just navigate) ---------- */
     document.addEventListener('pointerdown', (e) => {
@@ -169,6 +153,31 @@
         if (e.key === 'Enter' || e.key === ' ') pick(e.target.closest('.sub-row, .queue-row'));
     });
 
-    // The first row is opened on load; remember it so clicking it again doesn't replay
-    lastRow = document.querySelector('.sub-row.selected, .queue-row.selected');
+    /* ---------- Per page: runs on load and after council-nav.js swaps in a page ---------- */
+    function initFx(e) {
+        const soft = !!(e && e.detail && e.detail.soft); // a filter on the same page: no count-up again
+
+        /* ---------- Stagger indexes ---------- */
+        document.querySelectorAll('.file-grid, .section-cards').forEach(grid => setIndex(Array.from(grid.children)));
+        document.querySelectorAll('.sc-table tbody').forEach(tb => setIndex(Array.from(tb.rows)));
+        document.querySelectorAll('.activity-list, .line-list, .reason-list, .remark-list, .task-list')
+            .forEach(list => setIndex(Array.from(list.children)));
+        document.querySelectorAll('.month-chart, .year-chart').forEach(chart => {
+            Array.from(chart.children).forEach((col, i) => {
+                col.querySelectorAll('.vbar').forEach(bar => bar.style.setProperty('--i', i));
+            });
+        });
+
+        if (!soft) document.querySelectorAll('.stat-value').forEach((value, i) => {
+            value.childNodes.forEach(node => {
+                if (node.nodeType === Node.TEXT_NODE && /\d/.test(node.textContent)) countUp(node, 200 + i * 60);
+            });
+        });
+
+        // The first row is opened on load; remember it so clicking it again doesn't replay
+        lastRow = document.querySelector('.sub-row.selected, .queue-row.selected');
+    }
+
+    initFx();
+    document.addEventListener('sc:page', initFx);
 })();

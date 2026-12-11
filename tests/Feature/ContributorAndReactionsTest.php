@@ -87,7 +87,7 @@ final class ContributorAndReactionsTest extends NexusTestCase
     public function testFileCardsShowProgressAndTheRightActions(): void
     {
         $me = $this->loginAs('Contributor');
-        $live = $this->createMaterial(['title' => 'Live Notes'], 'Published', $me['user_id']);
+        $live = $this->createMaterial(['title' => 'Live Notes', 'file_path' => 'materials/notes.pdf'], 'Published', $me['user_id']);
         $this->createMaterial(['title' => 'Waiting Notes'], 'Pending Secretary', $me['user_id']);
         $this->createMaterial(['title' => 'Sent Back'], 'Revision Required', $me['user_id']);
 
@@ -104,7 +104,9 @@ final class ContributorAndReactionsTest extends NexusTestCase
         $this->assertStringContainsString('Step 2 of 4', $body);
         $this->assertStringContainsString('All steps done', $body);
         // Actions: published → preview + library; returned → share a fixed version
-        $this->assertStringContainsString(base_url("student/files/{$live['material_id']}/preview"), $body);
+        // Preview opens in the pop-up (no new tab)
+        $this->assertStringContainsString('data-view-url="' . base_url("student/files/{$live['material_id']}/preview?embed=1") . '"', $body);
+        $this->assertStringContainsString("view('student/_preview')", file_get_contents(APPPATH . 'Views/student/submissions.php'));
         $this->assertStringContainsString('Share a fixed version', $body);
     }
 
@@ -122,7 +124,7 @@ final class ContributorAndReactionsTest extends NexusTestCase
         return [
             'committee'       => ['Pending Review',    'Waiting for Committee review', 'In review'],
             'secretary or vp' => ['Pending Secretary', 'Waiting for Secretary / VP', 'In review'],
-            'president/adv.'  => ['Pending President', 'Waiting for President / Advisor', 'In review'],
+            'president/adv.'  => ['Pending President', 'Waiting for President / Adviser', 'In review'],
             'published'       => ['Published',         'Every CICS student can now see it', 'Published'],
         ];
     }
