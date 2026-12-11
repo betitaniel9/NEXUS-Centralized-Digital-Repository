@@ -38,7 +38,7 @@
          data-sfx-levelup="<?= base_url('assets/audio/effects/' . rawurlencode('Level up.mp3')) ?>"
          data-sfx-bling="<?= base_url('assets/audio/effects/' . rawurlencode('bling.mp3')) ?>">
         <img id="introGif" class="intro-gif" alt=""
-             data-src="<?= base_url('assets/images/SC-CICS-intro-short.gif') ?>?v=<?= filemtime(FCPATH . 'assets/images/SC-CICS-intro-short.gif') ?>">
+             data-src="<?= base_url('assets/images/SC-CICS-intro-short.gif') ?>?v=<?= (int) @filemtime(FCPATH . 'assets/images/SC-CICS-intro-short.gif') ?>">
         <img id="introNexus" class="intro-nexus" alt=""
              src="<?= base_url('assets/images/NEXUS-logo.png') ?>">
         <span class="intro-skip" id="introHint">Click anywhere to skip</span>

@@ -286,10 +286,10 @@ class Student extends BaseController
                                 'errors' => ['required' => 'Please confirm the notes are your own work.']],
             'file'          => [
                 'label'  => 'File',
-                'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::MAX_KB . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+                'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::maxKb() . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
                 'errors' => [
                     'uploaded' => 'Choose the file to send (it may also be larger than the server allows).',
-                    'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                    'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::maxKb() / 1024) . ' MB).',
                     'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be sent.',
                 ],
             ],
@@ -563,7 +563,7 @@ class Student extends BaseController
             'loginUrl'     => base_url('login?next=' . rawurlencode($here)),
             'registerHereUrl' => base_url('register?next=' . rawurlencode($here)), // "Sign in to save" → back to this page
             'allowedExt'   => MaterialFiles::ALLOWED_EXT,
-            'maxMb'        => (int) (MaterialFiles::MAX_KB / 1024),
+            'maxMb'        => (int) (MaterialFiles::maxKb() / 1024),
             'isLoggedIn'   => $isLoggedIn,
             'isContributor' => in_array(UserModel::CONTRIBUTOR, $roles, true),
             'firstName'    => (string) session()->get('first_name'),

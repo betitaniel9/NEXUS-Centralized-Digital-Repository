@@ -240,7 +240,7 @@ class Committee extends CouncilController
             'resourceTypes' => [], // e.g. ['Reviewer', 'Cheat sheet', 'Template'], no column for this yet
             'states'        => self::UPLOAD_STATES,
             'allowedExt'    => MaterialFiles::ALLOWED_EXT,
-            'maxMb'         => (int) (MaterialFiles::MAX_KB / 1024),
+            'maxMb'         => (int) (MaterialFiles::maxKb() / 1024),
         ]);
     }
 
@@ -270,10 +270,10 @@ class Committee extends CouncilController
         if ($hasFile) {
             $rules['file'] = [
                 'label'  => 'File',
-                'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::MAX_KB . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+                'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::maxKb() . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
                 'errors' => [
                     'uploaded' => 'The file could not be uploaded. It may be larger than the server allows.',
-                    'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                    'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::maxKb() / 1024) . ' MB).',
                     'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be uploaded.',
                 ],
             ];
@@ -470,10 +470,10 @@ class Committee extends CouncilController
         if ($hasFile) {
             $rules['replacement'] = [
                 'label'  => 'Replacement file',
-                'rules'  => 'uploaded[replacement]|max_size[replacement,' . MaterialFiles::MAX_KB . ']|ext_in[replacement,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+                'rules'  => 'uploaded[replacement]|max_size[replacement,' . MaterialFiles::maxKb() . ']|ext_in[replacement,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
                 'errors' => [
                     'uploaded' => 'The replacement file could not be uploaded. It may be larger than the server allows.',
-                    'max_size' => 'The replacement file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                    'max_size' => 'The replacement file is too large (max ' . (int) (MaterialFiles::maxKb() / 1024) . ' MB).',
                     'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be uploaded.',
                 ],
             ];
@@ -587,10 +587,10 @@ class Committee extends CouncilController
 
         $rules = ['file' => [
             'label'  => 'File',
-            'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::MAX_KB . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
+            'rules'  => 'uploaded[file]|max_size[file,' . MaterialFiles::maxKb() . ']|ext_in[file,' . implode(',', MaterialFiles::ALLOWED_EXT) . ']',
             'errors' => [
                 'uploaded' => 'Choose a file to upload. It may also be larger than the server allows.',
-                'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::MAX_KB / 1024) . ' MB).',
+                'max_size' => 'The file is too large (max ' . (int) (MaterialFiles::maxKb() / 1024) . ' MB).',
                 'ext_in'   => 'Only ' . strtoupper(implode(', ', MaterialFiles::ALLOWED_EXT)) . ' files can be uploaded.',
             ],
         ]];

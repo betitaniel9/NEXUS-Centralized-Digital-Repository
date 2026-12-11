@@ -245,7 +245,7 @@ if ($selected !== null) {
             <div class="form-field">
                 <label for="fixFile">New file</label>
                 <input type="file" id="fixFile" name="file" required accept="<?= esc(implode(',', array_map(static fn ($e) => '.' . $e, \App\Libraries\MaterialFiles::ALLOWED_EXT)), 'attr') ?>">
-                <span class="muted field-help"><?= esc(strtoupper(implode(', ', \App\Libraries\MaterialFiles::ALLOWED_EXT))) ?> · max <?= (int) (\App\Libraries\MaterialFiles::MAX_KB / 1024) ?> MB</span>
+                <span class="muted field-help"><?= esc(strtoupper(implode(', ', \App\Libraries\MaterialFiles::ALLOWED_EXT))) ?> · max <?= (int) (\App\Libraries\MaterialFiles::maxKb() / 1024) ?> MB</span>
             </div>
         </div>
         <div class="modal-foot">

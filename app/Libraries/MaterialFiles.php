@@ -30,6 +30,27 @@ class MaterialFiles
     /** Largest upload in KB (php.ini allows 40M per request). */
     public const MAX_KB = 25600; // 25 MB
 
+    /** The upload limit in KB: MAX_KB, or less when the server allows less (e.g. InfinityFree: 10 MB). */
+    public static function maxKb(): int
+    {
+        $toKb = static function (string $v): int {
+            $v = trim($v);
+            if ($v === '' || $v === '0' || $v === '-1') {
+                return PHP_INT_MAX; // no limit
+            }
+            $n = (float) $v;
+
+            return (int) match (strtoupper(substr($v, -1))) {
+                'G' => $n * 1024 * 1024,
+                'M' => $n * 1024,
+                'K' => $n,
+                default => $n / 1024,
+            };
+        };
+
+        return max(1024, min(self::MAX_KB, $toKb((string) ini_get('upload_max_filesize')), $toKb((string) ini_get('post_max_size'))));
+    }
+
     /** Extensions that may be shown inside the page; everything else is always downloaded. */
     public const INLINE_TYPES = [
         'pdf'  => 'pdf',

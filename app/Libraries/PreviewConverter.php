@@ -28,6 +28,11 @@ class PreviewConverter
         }
         self::$searched = true;
 
+        // Shared hosting (e.g. InfinityFree) blocks running programs: Word / PowerPoint are then drawn in the browser
+        if (! function_exists('proc_open')) {
+            return self::$binary = null;
+        }
+
         $candidates = array_filter([
             trim((string) config('Nexus')->officeConverter),
             'C:\Program Files\LibreOffice\program\soffice.exe',
@@ -40,7 +45,7 @@ class PreviewConverter
         ]);
 
         foreach ($candidates as $path) {
-            if (is_file($path)) {
+            if (@is_file($path)) { // @: open_basedir hosts warn about paths outside the site
                 return self::$binary = $path;
             }
         }
