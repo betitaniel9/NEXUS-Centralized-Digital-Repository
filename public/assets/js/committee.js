@@ -109,7 +109,7 @@
         });
 
         // Result pop-ups rendered by the server open by themselves
-        $$('dialog[data-autoopen]').forEach(d => d.showModal());
+        $$('dialog[data-autoopen]').forEach(d => { if (!d.open) d.showModal(); });
 
         /* ---------------------------------------------------------
            Review page

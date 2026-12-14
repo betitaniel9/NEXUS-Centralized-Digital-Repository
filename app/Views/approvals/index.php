@@ -220,7 +220,7 @@ $publishes = ($myStage['next'] ?? '') === 'Published';
             });
         });
 
-        document.querySelectorAll('dialog.sc-modal').forEach(dialog => {
+        document.querySelectorAll('dialog.sc-modal:not(#pwModal)').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
             dialog.addEventListener('close', () => { if (opener) opener.focus(); });

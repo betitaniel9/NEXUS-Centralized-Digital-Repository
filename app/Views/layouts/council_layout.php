@@ -6,7 +6,7 @@
  */
 $isCommittee = $roleName === 'Technical Committee';
 // committee.css also holds the shared dialog / form styles; pages with pop-ups pass 'useModals' => true
-$needsModalCss = $isCommittee || ! empty($useModals);
+$needsModalCss = true; // every page has the Change password dialog
 
 // Sidebar, in groups: group label => [url => [label, icon, hint]]
 // Technical Committee has its own workspace; every other SC role shares the approval pages.
@@ -144,6 +144,10 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
                         <span><?= esc($roleName) ?></span>
                     </span>
                 </div>
+                <button type="button" class="sc-logout-btn sc-password-btn" data-pw-open>
+                    <i class="fa-solid fa-key" aria-hidden="true"></i>
+                    <span>Change password</span>
+                </button>
                 <button type="submit" class="sc-logout-btn">
                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                     <span>Log out</span>
@@ -188,7 +192,7 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
     </main>
 
     <!-- Pop-up dialogs (kept outside <main> so the page behind can be dimmed) -->
-    <div id="scModals" data-sc-region><?= $this->renderSection('modals') ?></div>
+    <div id="scModals" data-sc-region><?= $this->renderSection('modals') ?><?= view('partials/password_modal_council') ?></div>
 
     <!-- File preview pop-up, shared by every SC page (opened from [data-file-preview]) -->
     <?= view('partials/file_preview') ?>

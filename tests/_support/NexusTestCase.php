@@ -39,7 +39,7 @@ abstract class NexusTestCase extends CIUnitTestCase
     public const COUNCIL_ROLES = ['Admin', 'Adviser', 'President', 'Vice-President', 'Secretary', 'Technical Committee'];
 
     private const TABLES = [
-        'material_guest_likes', 'semester_tasks', 'semester_reviews', 'material_likes', 'material_bookmarks', 'activity_logs', 'approvals', 'submissions', 'materials', 'folders',
+        'password_resets', 'material_guest_likes', 'semester_tasks', 'semester_reviews', 'material_likes', 'material_bookmarks', 'activity_logs', 'approvals', 'submissions', 'materials', 'folders',
         'user_roles', 'users', 'subjects', 'year_levels', 'categories', 'roles',
     ];
 

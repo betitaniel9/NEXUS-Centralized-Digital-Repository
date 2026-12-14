@@ -11,6 +11,14 @@ $routes->post('auth/login', 'Auth::attemptLogin');
 $routes->get('register', 'Auth::register');
 $routes->post('auth/register', 'Auth::attemptRegister');
 $routes->post('logout', 'Auth::logout');
+// Forgot password: emailed reset link (App\Libraries\PasswordReset)
+$routes->get('forgot-password', 'Account::forgot');
+$routes->post('forgot-password', 'Account::sendResetLink');
+$routes->get('reset-password/(:segment)', 'Account::resetForm/$1');
+$routes->post('reset-password/(:segment)', 'Account::resetPassword/$1');
+
+// Your own account (any signed-in user, student or council)
+$routes->post('account/password', 'Account::changePassword', ['filter' => 'auth']);
 
 // Student side
 // Student library: browsing is public, no login needed
@@ -57,6 +65,7 @@ $routes->group('', ['filter' => 'auth:users'], static function (RouteCollection 
     $routes->post('users/(:num)/roles', 'Users::updateRoles/$1');
     $routes->post('users/(:num)/status', 'Users::updateStatus/$1'); // block / deactivate / reactivate
     $routes->post('users/(:num)/delete', 'Users::delete/$1');       // only accounts with nothing on record
+    $routes->post('users/(:num)/password', 'Users::resetPassword/$1'); // temporary password (forgot password)
 });
 
 // Technical Committee workspace (its Dashboard is /dashboard above, shown by role)

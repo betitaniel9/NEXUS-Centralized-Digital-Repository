@@ -38,6 +38,34 @@
     /* ---------- File preview pop-up (partials/file_preview.php) ----------
        Any [data-file-preview] opens it. One listener for the whole document, so buttons added by
        a page swap work too. Ctrl / Shift / middle click on a link still opens a new tab. */
+    /* ---------- Change password (sidebar button → #pwModal, which lives in the swapped #scModals) ---------- */
+    const pwDialog = () => document.getElementById('pwModal');
+    function openPassword() {
+        const d = pwDialog();
+        if (!d || d.open) return;
+        const back = d.querySelector('[data-pw-back]');
+        if (back) back.value = location.href; // come back to this page afterwards
+        // Close the phone menu first
+        const sidebar = document.getElementById('scSidebar');
+        if (sidebar && sidebar.classList.contains('open')) document.querySelector('.sc-menu-btn')?.click();
+        d.showModal();
+        d.querySelector('#pwCurrent')?.focus();
+    }
+    document.addEventListener('click', e => {
+        if (e.target.closest('[data-pw-open]')) { e.preventDefault(); openPassword(); return; }
+        const d = pwDialog();
+        if (!d || !d.open) return;
+        if (e.target.closest('[data-pw-close]') || e.target === d) d.close();
+    });
+    document.addEventListener('change', e => {
+        if (!e.target.matches('[data-pw-show]')) return;
+        pwDialog()?.querySelectorAll('input[name$="password"]').forEach(i => { i.type = e.target.checked ? 'text' : 'password'; });
+    });
+    // After a mistake the page comes back with the dialog marked to reopen
+    const reopenPassword = () => { if (pwDialog()?.hasAttribute('data-autoopen')) openPassword(); };
+    reopenPassword();
+    document.addEventListener('sc:page', reopenPassword);
+
     const fp = document.getElementById('filePreview');
     if (fp) {
         const part = name => fp.querySelector('[data-fp="' + name + '"]');

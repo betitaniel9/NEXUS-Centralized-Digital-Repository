@@ -214,6 +214,9 @@ foreach ($categories as $c) {
                                 <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i> Council dashboard
                             </a>
                         <?php endif; ?>
+                        <button type="button" class="lib-user-item" data-password-open>
+                            <i class="fa-solid fa-key" aria-hidden="true"></i> Change password
+                        </button>
                         <form action="<?= base_url('logout') ?>" method="post">
                             <?= csrf_field() ?>
                             <button type="submit" class="lib-user-item">
@@ -280,6 +283,56 @@ foreach ($categories as $c) {
     </div>
 
     <?= $this->renderSection('modals') ?>
+
+    <?php if ($isLoggedIn):
+        $pwMin = \App\Controllers\Account::MIN_PASSWORD;
+        $pwMax = \App\Controllers\Account::MAX_PASSWORD; ?>
+    <!-- Change password (account menu) -->
+    <dialog class="lib-modal lib-form-modal lib-share-modal" id="libPassword" aria-labelledby="libPasswordTitle"<?= session()->getFlashdata(\App\Controllers\Account::OPEN_DIALOG) ? ' data-autoopen' : '' ?>>
+        <form method="post" action="<?= base_url('account/password') ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="back" value="<?= esc(current_url(true)->__toString(), 'attr') ?>">
+            <header class="lib-modal-head">
+                <span class="lib-form-icon" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
+                <div class="lib-modal-titles">
+                    <h2 id="libPasswordTitle">Change password</h2>
+                    <p class="lib-muted">For <?= esc($email) ?></p>
+                </div>
+                <button type="button" class="lib-icon-btn lib-modal-close" data-password-close aria-label="Close">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="lib-form-body">
+                <div class="lib-field">
+                    <label for="libPwCurrent">Current password</label>
+                    <input type="password" id="libPwCurrent" name="current_password" required autocomplete="current-password">
+                </div>
+                <div class="lib-form-row">
+                    <div class="lib-field">
+                        <label for="libPwNew">New password</label>
+                        <input type="password" id="libPwNew" name="new_password" required minlength="<?= $pwMin ?>" maxlength="<?= $pwMax ?>" autocomplete="new-password">
+                    </div>
+                    <div class="lib-field">
+                        <label for="libPwNew2">Confirm new password</label>
+                        <input type="password" id="libPwNew2" name="confirm_password" required minlength="<?= $pwMin ?>" maxlength="<?= $pwMax ?>" autocomplete="new-password">
+                    </div>
+                </div>
+                <label class="lib-check">
+                    <input type="checkbox" data-password-show>
+                    <span>Show passwords</span>
+                </label>
+                <p class="lib-muted">At least <?= $pwMin ?> characters. You stay signed in on this device.</p>
+            </div>
+
+            <footer class="lib-form-foot">
+                <button type="button" class="lib-btn lib-btn-outline" data-password-close>Cancel</button>
+                <button type="submit" class="lib-btn lib-btn-primary">Change password</button>
+            </footer>
+        </form>
+    </dialog>
+    <?php endif; ?>
+
 
     <?php
     $old       = static fn (string $key) => esc((string) old($key), 'attr');

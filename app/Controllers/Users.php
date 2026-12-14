@@ -242,6 +242,45 @@ class Users extends CouncilController
     }
 
     /** @return list<string> Posted roles[] limited to the ones the Adviser may give, in a fixed order. */
+    /**
+     * POST users/{id}/password: gives an account a temporary password (the user forgot theirs;
+     * there is no email on this host). They should change it after signing in.
+     */
+    public function resetPassword(int $id): RedirectResponse
+    {
+        $users  = new UserModel();
+        $target = $users->find($id);
+        if ($target === null) {
+            return redirect()->to(base_url('users'))->with('error', 'That account no longer exists.');
+        }
+        if (in_array('Admin', $users->getRoleNames($id), true)) {
+            return redirect()->to(base_url('users'))->with('error', 'Admin accounts cannot be changed here.');
+        }
+        if ($id === (int) session()->get('user_id')) {
+            return redirect()->to(base_url('users'))->with('error', 'To change your own password, use "Change password" under your name in the sidebar.');
+        }
+
+        $rules = [
+            'password'         => ['label' => 'Temporary password', 'rules' => 'required|min_length[' . Account::MIN_PASSWORD . ']|max_length[' . Account::MAX_PASSWORD . ']'],
+            'confirm_password' => ['label' => 'Confirm password', 'rules' => 'required|matches[password]',
+                                   'errors' => ['matches' => 'Passwords do not match.']],
+        ];
+        if (! $this->validate($rules)) {
+            return redirect()->to(base_url('users'))->with('error', 'Password not reset. ' . implode(' ', $this->validator->getErrors()));
+        }
+
+        $name = trim($target['first_name'] . ' ' . $target['Last_name']) ?: $target['email'];
+        if (! $users->update($id, ['password' => password_hash((string) $this->request->getPost('password'), PASSWORD_DEFAULT)])) {
+            return redirect()->to(base_url('users'))->with('error', 'Password not reset due to a server error.');
+        }
+
+        \App\Libraries\PasswordReset::cancelOpenLinks($id);
+        $this->log('password_reset', $name . ' was given a temporary password.', $id);
+
+        return redirect()->to(base_url('users'))
+            ->with('success', $name . ' can now sign in with the temporary password. Share it privately and ask them to change it.');
+    }
+
     private function postedRoles(): array
     {
         $posted = array_map('strval', (array) $this->request->getPost('roles'));

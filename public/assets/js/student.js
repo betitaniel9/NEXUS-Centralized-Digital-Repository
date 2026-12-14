@@ -367,3 +367,34 @@
         });
     });
 })();
+
+/* Change password: account menu → dialog (reopens by itself after a mistake). */
+(function () {
+    'use strict';
+
+    const dialog = document.getElementById('libPassword');
+    if (!dialog) return;
+
+    const opener = document.querySelector('[data-password-open]');
+
+    function open() {
+        const menu = document.getElementById('libUserMenu');
+        if (menu && !menu.hidden) {
+            menu.hidden = true;
+            document.querySelector('.lib-avatar')?.setAttribute('aria-expanded', 'false');
+        }
+        if (!dialog.open) dialog.showModal();
+        dialog.querySelector('#libPwCurrent')?.focus();
+    }
+
+    opener?.addEventListener('click', open);
+    dialog.querySelectorAll('[data-password-close]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { if (opener && opener.isConnected) document.querySelector('.lib-avatar')?.focus(); });
+
+    dialog.querySelector('[data-password-show]')?.addEventListener('change', (e) => {
+        dialog.querySelectorAll('input[name$="password"]').forEach((i) => { i.type = e.target.checked ? 'text' : 'password'; });
+    });
+
+    if (dialog.hasAttribute('data-autoopen')) open();
+})();

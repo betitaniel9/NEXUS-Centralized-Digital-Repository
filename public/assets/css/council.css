@@ -2422,3 +2422,26 @@ html.sc-soft .sc-arrive .panel {
     html.sc-loading body::after { animation: none; opacity: 0; }
     .sc-in, html.sc-soft .sc-arrive .panel { animation: none !important; }
 }
+
+/* ---------------------------------------------------------
+   Change password (sidebar button + dialog: partials/password_modal_council.php)
+   --------------------------------------------------------- */
+.sc-password-btn {
+    margin-bottom: 8px;
+    border-color: rgba(255, 255, 255, 0.16);
+    background: transparent;
+    font-weight: 500;
+}
+.sc-password-btn:hover {
+    background: rgba(76, 199, 242, 0.18);
+    border-color: rgba(76, 199, 242, 0.5);
+}
+.pw-show {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+}

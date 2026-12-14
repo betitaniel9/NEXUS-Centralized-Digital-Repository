@@ -159,7 +159,7 @@ $statusPill = static fn (string $s) => match ($s) {
                             <?php if ($isAdmin): ?>
                                 <span class="muted user-locked"><i class="fa-solid fa-lock" aria-hidden="true"></i> Admin</span>
                             <?php else: ?>
-                                <!-- ⋮ menu: Edit roles · Block/deactivate or Reactivate · Delete -->
+                                <!-- ⋮ menu: Edit roles · Reset password · Block/deactivate or Reactivate · Delete -->
                                 <div class="row-menu" data-row-menu>
                                     <button type="button" class="row-menu-btn" aria-haspopup="menu" aria-expanded="false"
                                             aria-controls="<?= $menuId ?>" aria-label="Actions for <?= esc($name, 'attr') ?>">
@@ -176,6 +176,10 @@ $statusPill = static fn (string $s) => match ($s) {
                                                 <i class="fa-solid fa-circle-info" aria-hidden="true"></i> You can't deactivate or delete your own account.
                                             </span>
                                         <?php else: ?>
+                                            <button type="button" role="menuitem" class="row-menu-item" data-user-open="resetPwModal"
+                                                    data-payload="<?= esc(json_encode(['name' => $name, 'email' => $u['email'], 'actionUrl' => base_url('users/' . $u['id'] . '/password')]), 'attr') ?>">
+                                                <i class="fa-solid fa-key" aria-hidden="true"></i> Reset password
+                                            </button>
                                             <?php if ($isActive): ?>
                                                 <button type="button" role="menuitem" class="row-menu-item" data-user-open="statusModal"
                                                         data-payload="<?= esc(json_encode(['name' => $name, 'email' => $u['email'], 'actionUrl' => $statusUrl]), 'attr') ?>">
@@ -355,6 +359,38 @@ $oldRoles = (array) old('roles');
     </form>
 </dialog>
 
+<!-- Reset password (forgot password: there is no email on this host) -->
+<dialog class="sc-modal" id="resetPwModal" aria-labelledby="resetPwTitle">
+    <form method="post" data-fill-action="actionUrl">
+        <?= csrf_field() ?>
+        <div class="modal-head">
+            <div>
+                <h2 id="resetPwTitle">Reset password</h2>
+                <p class="modal-sub"><span data-fill="name"></span> · <span data-fill="email"></span></p>
+            </div>
+            <button type="button" class="modal-x" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+            <p class="note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Only do this when the person asked you directly (for example from their school email). Their old password stops working right away.</p>
+            <div class="form-row">
+                <div class="form-field">
+                    <label for="resetPass">Temporary password</label>
+                    <input type="password" id="resetPass" name="password" required minlength="<?= \App\Controllers\Account::MIN_PASSWORD ?>" maxlength="<?= \App\Controllers\Account::MAX_PASSWORD ?>" autocomplete="new-password">
+                </div>
+                <div class="form-field">
+                    <label for="resetPass2">Confirm password</label>
+                    <input type="password" id="resetPass2" name="confirm_password" required minlength="<?= \App\Controllers\Account::MIN_PASSWORD ?>" maxlength="<?= \App\Controllers\Account::MAX_PASSWORD ?>" autocomplete="new-password">
+                </div>
+            </div>
+            <p class="modal-hint">Share it with them privately, and ask them to choose their own under "Change password" after signing in.</p>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="sc-btn sc-btn-outline" data-close>Cancel</button>
+            <button type="submit" class="sc-btn">Reset password</button>
+        </div>
+    </form>
+</dialog>
+
 <!-- Add council member -->
 <dialog class="sc-modal" id="addUserModal" aria-labelledby="addUserTitle"<?= session()->getFlashdata('openModal') === 'addUserModal' ? ' data-autoopen' : '' ?>>
     <form method="post" action="<?= base_url('users/create') ?>">
@@ -428,7 +464,7 @@ $oldRoles = (array) old('roles');
 
         function open(dialog, btn) {
             opener = btn || null;
-            dialog.showModal();
+            if (!dialog.open) dialog.showModal();
             const first = dialog.querySelector('input:not([type="hidden"]):not([disabled])');
             if (first) first.focus();
         }
@@ -577,7 +613,7 @@ $oldRoles = (array) old('roles');
         document.addEventListener('click', e => { if (!e.target.closest('[data-row-menu], .row-menu-list')) closeMenus(); }, { signal });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); }, { signal });
 
-        document.querySelectorAll('dialog.sc-modal').forEach(dialog => {
+        document.querySelectorAll('dialog.sc-modal:not(#pwModal)').forEach(dialog => { // #pwModal: the shared Change password dialog (council.js)
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
             dialog.addEventListener('close', () => { if (opener) opener.focus(); });
