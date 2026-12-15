@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\FileDetails;
 use App\Libraries\MaterialFiles;
 use App\Models\MaterialModel;
 use App\Models\SubmissionModel;
@@ -39,6 +40,7 @@ class Approvals extends CouncilController
         }
 
         $stats   = $model->approverStats($userId);
+        $details = FileDetails::forMaterials(array_column($rows, 'material_id'));
         $options = (new MaterialModel())->options();
         $single  = count($stages) === 1 ? reset($stages) : null;
 
@@ -55,11 +57,24 @@ class Approvals extends CouncilController
             'canReview' => $stages !== [],
             'showStage' => count($stages) > 1, // Admin: label each card with its stage
 
-            'files' => array_map(static function (array $r) {
+            'files' => array_map(static function (array $r) use ($details) {
                 $stage = SubmissionModel::stageForStatus($r['submission_status']);
                 $isLink = MaterialFiles::externalUrl($r) !== null;
 
                 return [
+                    // "View file" side panel: who shared it, the file's facts, the review so far
+                    'details'     => ($details[(int) $r['material_id']] ?? ['person' => null, 'description' => '', 'note' => '', 'history' => []]) + [
+                        'facts' => [
+                            ['Section', $r['category_name']],
+                            ['Year level', $r['year_level_name'] ?? 'All years'],
+                            ['Subject', $r['subject_name'] ?? 'General'],
+                            ['Type', $isLink ? 'Link' : (strtoupper(MaterialFiles::extension($r)) ?: 'File')],
+                            ['Size', $isLink ? '' : format_bytes((int) $r['file_size'])],
+                            ['Submitted', date('M j, Y', strtotime($r['submitted_at']))],
+                            ['Waiting', days_label(max(0, (int) $r['waiting_days']))],
+                            ['Now at', $stage['label'] ?? ''],
+                        ],
+                    ],
                     'id'          => (int) $r['submission_id'],
                     'title'       => $r['title'],
                     'repository'  => $r['category_name'],

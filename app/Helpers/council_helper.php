@@ -215,8 +215,10 @@ if (! function_exists('file_preview_attrs')) {
     /**
      * Attributes that make a "View" button open the file preview pop-up (partials/file_preview.php)
      * instead of a new tab. $previewUrl is council/files/{id}/preview; its download URL is worked out from it.
+     * $details (FileDetails::forMaterials() entry, + 'facts' => [[label, value], …]) fills the side panel
+     * with who shared the file and how its review has gone.
      */
-    function file_preview_attrs(string $previewUrl, string $title, ?string $type, string $path = '', string $meta = ''): string
+    function file_preview_attrs(string $previewUrl, string $title, ?string $type, string $path = '', string $meta = '', ?array $details = null): string
     {
         $download = preg_replace('#/preview$#', '', $previewUrl) . '?download=1';
         $attrs    = [
@@ -228,6 +230,7 @@ if (! function_exists('file_preview_attrs')) {
             'data-type'         => strtoupper((string) $type) ?: 'FILE',
             'data-kind'         => file_icon($type)['kind'],
             'data-meta'         => $meta,
+            'data-details'      => $details !== null ? (string) json_encode($details, JSON_UNESCAPED_UNICODE) : '',
         ];
 
         return implode(' ', array_map(

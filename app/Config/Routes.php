@@ -41,7 +41,9 @@ $routes->group('student', ['filter' => 'auth'], static function (RouteCollection
     $routes->post('share', 'Student::share');            // "Share your notes": sender becomes a Contributor
     $routes->get('submissions', 'Student::submissions'); // My submissions: where each shared file is in the approval flow
     $routes->get('saved', 'Student::saved');             // Bookmarked materials
+    $routes->get('contributors', 'Student::contributors'); // Top contributors: this week / this month
     $routes->post('files/(:num)/save', 'Student::bookmark/$1'); // saving needs an account
+    $routes->post('files/(:num)/report', 'Student::report/$1'); // "Report a problem": seen by every council role
 });
 
 // Student Council (SC) side: Admin, Adviser, President, VP, Secretary, Technical Committee
@@ -56,6 +58,11 @@ $routes->group('', ['filter' => 'auth:council'], static function (RouteCollectio
     $routes->get('council/files/(:num)/preview', 'Approvals::preview/$1'); // viewer page (no download)
     $routes->get('council/files/(:num)/pdf', 'Approvals::pdf/$1');         // Office file converted to PDF
     $routes->get('repository', 'Materials::index');
+    $routes->get('contributors', 'Contributors::index'); // Top contributors board (every council role)
+    $routes->get('reports', 'Reports::index');           // students' reports on library files (every council role)
+    $routes->post('reports/(:num)/resolve', 'Reports::resolve/$1');
+    $routes->post('reports/(:num)/dismiss', 'Reports::dismiss/$1');
+    $routes->post('reports/(:num)/reopen', 'Reports::reopen/$1');
 });
 
 // User management: Adviser only (UserModel::USER_MANAGER)

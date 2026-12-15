@@ -36,6 +36,13 @@ $nav = $isCommittee
         ],
     ];
 
+// Every council member: the weekly / monthly Top contributors board (same board students see)
+$nav['Community'] = [
+    'contributors' => ['Top contributors', 'fa-trophy', 'Students who shared the most'],
+    // Students' reports on library files (broken, wrong details, inappropriate…); badge = open reports
+    'reports'      => ['Reports', 'fa-flag', 'Problems students reported on files'],
+];
+
 // User management: Adviser only (UserModel::USER_MANAGER)
 if (! empty($canManageUsers)) {
     $nav['Admin'] = ['users' => ['User management', 'fa-users-gear', 'Council accounts and roles']];
@@ -75,6 +82,7 @@ $initial   = strtoupper(mb_substr($userName, 0, 1));
         <link rel="stylesheet" href="<?= base_url('assets/css/committee.css') . '?v=' . filemtime(FCPATH . 'assets/css/committee.css') ?>">
     <?php endif; ?>
     <link rel="stylesheet" href="<?= base_url('assets/css/council-fx.css') . '?v=' . filemtime(FCPATH . 'assets/css/council-fx.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/leaderboard.css') . '?v=' . filemtime(FCPATH . 'assets/css/leaderboard.css') ?>">
 </head>
 <body class="sc">
     <a href="#scContent" class="sc-skip">Skip to content</a>

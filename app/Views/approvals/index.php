@@ -120,7 +120,7 @@ $publishes = ($myStage['next'] ?? '') === 'Published';
                         </a>
                     <?php else: ?>
                         <a href="<?= esc($f['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-sm approval-view"
-                           <?= file_preview_attrs($f['fileUrl'], $f['title'], $f['fileType'], $f['repository'] . ' · ' . $f['yearLevel'] . ' · ' . $f['subject'], 'Uploaded by ' . $f['uploader'] . ' · ' . short_date($f['submittedAt']) . ($f['fileSize'] ? ' · ' . format_bytes($f['fileSize']) : '')) ?>>
+                           <?= file_preview_attrs($f['fileUrl'], $f['title'], $f['fileType'], $f['repository'] . ' · ' . $f['yearLevel'] . ' · ' . $f['subject'], 'Uploaded by ' . $f['uploader'] . ' · ' . short_date($f['submittedAt']) . ($f['fileSize'] ? ' · ' . format_bytes($f['fileSize']) : ''), $f['details']) ?>>
                             <i class="fa-regular fa-eye" aria-hidden="true"></i> View File<span class="visually-hidden"> <?= esc($f['title']) ?></span>
                         </a>
                     <?php endif; ?>

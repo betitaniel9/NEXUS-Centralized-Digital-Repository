@@ -2144,3 +2144,11 @@ dialog.modal-lg {
         white-space: normal;
     }
 }
+
+/* Review queue preview: the student's note and the file description keep their line breaks */
+.preview-details dd.preview-note {
+    font-weight: 400;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.preview-details dd { overflow-wrap: anywhere; }

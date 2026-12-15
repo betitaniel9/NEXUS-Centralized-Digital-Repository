@@ -264,17 +264,18 @@ class MaterialFiles
         return implode('-', $m[0]);
     }
 
-    /** SR code of the person who uploaded the material ('' when unknown). */
+    /** Watermark when the uploader's email has no SR code (e.g. a council account): every preview is still marked. */
+    public const WATERMARK_FALLBACK = 'CICS NEXUS';
+
+    /** SR code of the person who uploaded the material, or WATERMARK_FALLBACK when there is none. */
     public static function watermarkFor(array $material): string
     {
         $userId = (int) ($material['uploaded_by'] ?? 0);
-        if ($userId <= 0) {
-            return '';
-        }
+        $row    = $userId > 0
+            ? db_connect()->table('users')->select('email')->where('user_id', $userId)->get()->getRowArray()
+            : null;
 
-        $row = db_connect()->table('users')->select('email')->where('user_id', $userId)->get()->getRowArray();
-
-        return self::srCode($row['email'] ?? null);
+        return self::srCode($row['email'] ?? null) ?: self::WATERMARK_FALLBACK;
     }
 
     /**

@@ -75,20 +75,27 @@ abstract class CouncilController extends BaseController
      */
     protected function navCounts(array $roles): array
     {
+        $counts = [];
+
         try {
             $model = new \App\Models\SubmissionModel();
 
             if (session()->get('council_role') === 'Technical Committee') {
-                return ['review' => count($model->reviewQueue())];
+                $counts['review'] = count($model->reviewQueue());
+            } elseif (($stages = array_keys(\App\Models\SubmissionModel::stagesFor($roles))) !== []) {
+                $counts['approval'] = count($model->waitingAt($stages));
             }
-
-            $stages = array_keys(\App\Models\SubmissionModel::stagesFor($roles));
-
-            return $stages === [] ? [] : ['approval' => count($model->waitingAt($stages))];
         } catch (\Throwable $e) {
-            log_message('error', 'Sidebar counts: ' . $e->getMessage());
-
-            return []; // the badges are a nicety; never break the page for them
+            log_message('error', 'Sidebar counts: ' . $e->getMessage()); // the badges are a nicety; never break the page for them
         }
+
+        try {
+            // Open reports on library files (every council role sees them)
+            $counts['reports'] = (new \App\Models\ReportModel())->openCount();
+        } catch (\Throwable $e) {
+            log_message('error', 'Sidebar report count (has material_reports.sql been run?): ' . $e->getMessage());
+        }
+
+        return $counts;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\FileDetails;
 use App\Libraries\MaterialFiles;
 use App\Libraries\SemesterReview;
 use App\Models\MaterialModel;
@@ -63,6 +64,7 @@ class Committee extends CouncilController
             }
         }
         $daysSince = static fn (array $r) => max(0, (int) $r['submitted_days']);
+        $details   = FileDetails::forMaterials(array_column($queue, 'material_id'));
 
         return $this->render('committee/review', 'review', 'Review Queue', 'Check what students shared, then accept it for approval or return it with feedback', [
             'stats' => [
@@ -75,6 +77,7 @@ class Committee extends CouncilController
             'overdueCount' => count(array_filter($all, static fn ($r) => $daysSince($r) > 5)),
 
             'queue' => array_map(static fn (array $r) => [
+                'details'     => $details[(int) $r['material_id']] ?? null, // who shared it (preview side panel)
                 'id'          => (int) $r['submission_id'],
                 'title'       => $r['title'],
                 'section'     => $r['category_name'],
@@ -87,7 +90,7 @@ class Committee extends CouncilController
                 'fileSize'    => (int) $r['file_size'],
                 'fileUrl'     => base_url('council/files/' . (int) $r['material_id']),
                 'previewUrl'  => base_url('council/files/' . (int) $r['material_id'] . '/preview'),
-                'watermark'   => MaterialFiles::srCode($r['submitter_email'] ?? null), // drawn on each preview page
+                'watermark'   => MaterialFiles::srCode($r['submitter_email'] ?? null) ?: MaterialFiles::WATERMARK_FALLBACK, // drawn on each preview page
             ], $queue),
 
             'checklist'     => self::CHECKLIST,
@@ -180,7 +183,8 @@ class Committee extends CouncilController
         // The list: repository + year level + search + status filters
         $rows = $submissions->materialsWithStatus($filters);
 
-        $userId = (int) session()->get('user_id');
+        $userId  = (int) session()->get('user_id');
+        $details = FileDetails::forMaterials(array_column($rows, 'material_id'));
 
         $count = static fn (callable $test) => count(array_filter($all, $test));
 
@@ -205,6 +209,17 @@ class Committee extends CouncilController
             ],
 
             'materials' => array_map(static fn (array $m) => [
+                // "View" side panel: who shared it, the file's facts, the review so far
+                'details'     => ($details[(int) $m['material_id']] ?? ['person' => null, 'description' => '', 'note' => '', 'history' => []]) + [
+                    'facts' => [
+                        ['Section', $m['category_name']],
+                        ['Year level', $m['year_level_name'] ?? 'All years'],
+                        ['Subject', $m['subject_name'] ?? 'General'],
+                        ['Type', MaterialFiles::externalUrl($m) !== null ? 'Link' : (strtoupper(MaterialFiles::extension($m)) ?: 'File')],
+                        ['Size', MaterialFiles::externalUrl($m) !== null ? '' : format_bytes((int) $m['file_size'])],
+                        ['Status', review_pill($m['status'])['label']],
+                    ],
+                ],
                 'id'          => (int) $m['material_id'],
                 'title'       => $m['title'],
                 'fileName'    => $m['file_name'],

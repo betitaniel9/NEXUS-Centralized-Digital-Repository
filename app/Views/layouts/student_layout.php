@@ -27,6 +27,7 @@ $asset = static fn (string $path) => base_url($path) . '?v=' . @filemtime(FCPATH
 
     <link rel="stylesheet" href="<?= base_url('assets/css/flash.css') ?>">
     <link rel="stylesheet" href="<?= $asset('assets/css/student.css') ?>">
+    <link rel="stylesheet" href="<?= $asset('assets/css/leaderboard.css') ?>">
 
     <!-- Arriving from the landing page's cursor "click": reveal this page in a circle from the click point
          (same as login.php). Modern browsers draw it over the previous page (view transition);
@@ -139,6 +140,10 @@ foreach ($categories as $c) {
                 <a href="<?= base_url('student/saved') ?>" class="lib-side-item<?= $activeNav === 'saved' ? ' active' : '' ?>"<?= $activeNav === 'saved' ? ' aria-current="page"' : '' ?>>
                     <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
                     <span class="lib-side-name">Saved</span>
+                </a>
+                <a href="<?= base_url('student/contributors') ?>" class="lib-side-item<?= $activeNav === 'contributors' ? ' active' : '' ?>"<?= $activeNav === 'contributors' ? ' aria-current="page"' : '' ?>>
+                    <i class="fa-solid fa-trophy" aria-hidden="true"></i>
+                    <span class="lib-side-name">Top contributors</span>
                 </a>
                 <?php if ($isContributor): ?>
                     <a href="<?= base_url('student/submissions') ?>" class="lib-side-item<?= $activeNav === 'submissions' ? ' active' : '' ?>"<?= $activeNav === 'submissions' ? ' aria-current="page"' : '' ?>>
@@ -328,6 +333,54 @@ foreach ($categories as $c) {
             <footer class="lib-form-foot">
                 <button type="button" class="lib-btn lib-btn-outline" data-password-close>Cancel</button>
                 <button type="submit" class="lib-btn lib-btn-primary">Change password</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- Report a problem with a file (flag buttons and the preview's Report button; student.js sets the form action).
+         Every Student Council role sees reports on their Reports page. -->
+    <dialog class="lib-modal lib-form-modal lib-share-modal" id="libReport" aria-labelledby="libReportTitle">
+        <form method="post" action="#" data-report-form>
+            <?= csrf_field() ?>
+            <header class="lib-modal-head">
+                <span class="lib-form-icon lib-report-icon" aria-hidden="true"><i class="fa-solid fa-flag"></i></span>
+                <div class="lib-modal-titles">
+                    <h2 id="libReportTitle">Report a problem</h2>
+                    <p class="lib-muted">With <strong data-report-title>this file</strong></p>
+                </div>
+                <button type="button" class="lib-icon-btn lib-modal-close" data-report-close aria-label="Close">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="lib-form-body" data-report-fields>
+                <fieldset class="lib-report-reasons">
+                    <legend>What's wrong?</legend>
+                    <?php foreach (\App\Models\ReportModel::REASONS as $key => [$label, $icon]): ?>
+                        <label class="lib-report-reason">
+                            <input type="radio" name="reason" value="<?= esc($key, 'attr') ?>" required>
+                            <i class="<?= esc($icon, 'attr') ?>" aria-hidden="true"></i>
+                            <span><?= esc($label) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </fieldset>
+                <div class="lib-field">
+                    <label for="libReportDetails">Details <span class="lib-muted" data-report-optional>(optional)</span></label>
+                    <textarea id="libReportDetails" name="details" rows="3" maxlength="<?= \App\Models\ReportModel::MAX_DETAILS ?>"
+                              placeholder="E.g. page 3 is blank, or it belongs in 2nd year"></textarea>
+                </div>
+                <p class="lib-muted">The Student Council (officers, Technical Committee and Adviser) will see your name with the report.</p>
+                <p class="lib-report-error" data-report-error role="alert" hidden></p>
+            </div>
+
+            <div class="lib-form-body lib-report-done" data-report-done hidden>
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <p data-report-message role="status"></p>
+            </div>
+
+            <footer class="lib-form-foot">
+                <button type="button" class="lib-btn lib-btn-outline" data-report-close data-report-cancel>Cancel</button>
+                <button type="submit" class="lib-btn lib-btn-primary" data-report-submit>Send report</button>
             </footer>
         </form>
     </dialog>

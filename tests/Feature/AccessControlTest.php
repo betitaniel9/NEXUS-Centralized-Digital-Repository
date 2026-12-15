@@ -9,11 +9,11 @@ use Tests\Support\NexusTestCase;
  */
 final class AccessControlTest extends NexusTestCase
 {
-    private const COUNCIL_PAGES   = ['loading', 'dashboard', 'submissions', 'approval', 'repository'];
+    private const COUNCIL_PAGES   = ['loading', 'dashboard', 'submissions', 'approval', 'repository', 'contributors', 'reports'];
     private const COMMITTEE_PAGES = ['review', 'my-sections', 'semester-review'];
     private const PUBLIC_PAGES    = ['/', 'login', 'register', 'student', 'student/search?q=x'];
 
-    private const COUNCIL_POSTS = ['approval/1/approve', 'approval/1/return'];
+    private const COUNCIL_POSTS = ['approval/1/approve', 'approval/1/return', 'reports/1/resolve', 'reports/1/dismiss', 'reports/1/reopen'];
     private const COMMITTEE_POSTS = [
         'review/1/accept', 'review/1/return', 'my-sections/upload', 'my-sections/subjects',
         'my-sections/repositories', 'my-sections/repositories/1/update', 'my-sections/repositories/1/delete',

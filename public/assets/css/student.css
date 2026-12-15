@@ -2464,3 +2464,120 @@ html.lib-intro .lib-crumbs { animation: lib-in-down .5s var(--ease-out) .25s bac
     .fcard-front, .fcard-papers i, .fcard-open i { transition: none; }
     .fcard:hover .fcard-front { transform: none; }
 }
+
+/* ---------------------------------------------------------
+   Quick details on published files + the preview's details panel
+   --------------------------------------------------------- */
+.file-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+.file-quick > span { display: inline-flex; align-items: center; gap: 5px; }
+.file-quick i { font-size: 11px; opacity: .8; }
+
+#libPreview { width: min(1120px, calc(100vw - 32px)); }
+@media (max-width: 640px) { #libPreview { width: 100vw; } }
+.lib-modal-main { flex: 1; display: flex; min-height: 0; }
+.lib-modal-main .lib-modal-body { flex: 1; min-width: 0; }
+.lib-preview-side {
+    flex: none;
+    width: 290px;
+    padding: 18px 20px;
+    border-left: 1px solid var(--line);
+    background: #fff;
+    overflow-y: auto;
+    font-size: 13px;
+}
+.lib-side-title {
+    margin: 0 0 10px !important;
+    font-size: 11.5px !important;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.lib-side-title + .lib-preview-desc { margin-bottom: 14px; }
+.lib-preview-facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px 14px;
+    margin: 0 0 18px;
+}
+.lib-preview-facts dt { color: var(--muted); }
+.lib-preview-facts dd { margin: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.lib-preview-desc { line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.lib-preview-credit {
+    margin-top: 6px !important;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--primary-tint);
+    font-size: 12px;
+    color: var(--primary);
+}
+
+@media (max-width: 860px) {
+    .lib-modal-main { flex-direction: column; }
+    .lib-modal-main .lib-modal-body { min-height: 60%; }
+    .lib-preview-side { width: auto; max-height: 40%; border-left: 0; border-top: 1px solid var(--line); }
+}
+
+/* ---- Report a problem (flag next to Like / Save, Report in the preview header, #libReport) ---- */
+.lib-react-btn.is-report:hover { background: #fdecec; color: #b42318; }
+.lib-preview-report { gap: 6px; }
+.lib-preview-report:hover { border-color: #f1b5ae; color: #b42318; }
+.lib-report-icon { background: #fdecec; color: #b42318; }
+
+.lib-report-reasons {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.lib-report-reasons legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+.lib-report-reason {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+}
+.lib-report-reason:hover { border-color: var(--primary-mid); }
+.lib-report-reason input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); flex-shrink: 0; }
+.lib-report-reason i { width: 18px; text-align: center; color: var(--muted); }
+.lib-report-reason:has(input:checked) { border-color: var(--primary-mid); background: var(--primary-tint); }
+.lib-report-reason:has(input:checked) i { color: var(--primary-mid); }
+.lib-report-reason:has(input:focus-visible) { outline: 2px solid var(--primary-mid); outline-offset: 2px; }
+
+.lib-report-error {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid #f1b5ae;
+    border-radius: 12px;
+    background: #fdecec;
+    color: #8a1c12;
+    font-size: 13px;
+}
+.lib-report-done {
+    align-items: center;
+    text-align: center;
+    padding: 30px 24px;
+}
+.lib-report-done i { font-size: 34px; color: #1f8a4c; }
+.lib-report-done p { margin: 0; font-size: 14px; line-height: 1.5; }

@@ -6,7 +6,9 @@
  * Save: signed-in students only. Guests get a button that opens the "Sign in to save" warning
  * (layouts/student_layout #libSaveSignin); without JavaScript it is a plain link to sign in.
  *
- * @var array  $f          presentFiles() row (id, title, likes, liked, saved, likeUrl, saveUrl)
+ * Report (flag): signed-in students open the "Report a problem" dialog; guests get a sign-in link.
+ *
+ * @var array  $f          presentFiles() row (id, title, likes, liked, saved, likeUrl, saveUrl, reportUrl)
  * @var bool   $isLoggedIn
  * @var string $loginUrl
  */
@@ -35,6 +37,19 @@ $saveLabel = static fn (bool $on) => $on ? 'Remove from saved' : 'Save';
            data-title="<?= esc($f['title'], 'attr') ?>" title="Sign in to save"
            aria-label="Save <?= esc($f['title'], 'attr') ?> (you need to sign in)" aria-haspopup="dialog">
             <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+        </a>
+    <?php endif; ?>
+    <?php if ($isLoggedIn): ?>
+        <!-- Report a problem: opens #libReport (layouts/student_layout); every council role sees the report -->
+        <button type="button" class="lib-react-btn is-report" data-report
+                data-report-url="<?= esc($f['reportUrl'], 'attr') ?>" data-title="<?= esc($f['title'], 'attr') ?>"
+                title="Report a problem" aria-label="Report a problem with <?= esc($f['title'], 'attr') ?>" aria-haspopup="dialog">
+            <i class="fa-regular fa-flag" aria-hidden="true"></i>
+        </button>
+    <?php else: ?>
+        <a href="<?= esc($loginUrl, 'attr') ?>" class="lib-react-btn is-report" title="Sign in to report a problem"
+           aria-label="Report a problem with <?= esc($f['title'], 'attr') ?> (you need to sign in)">
+            <i class="fa-regular fa-flag" aria-hidden="true"></i>
         </a>
     <?php endif; ?>
 </div>

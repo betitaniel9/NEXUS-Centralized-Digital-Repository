@@ -88,7 +88,55 @@
     const frame = q('[data-preview-frame]');
     const none = q('[data-preview-none]');
     const meta = q('[data-preview-meta]');
+    const previewSide = q('[data-preview-side]');
+    const reportBtn = q('[data-preview-report]');
     let opener = null;
+
+    // "Report" in the header: opens the report dialog for the file on show (signed-in students only)
+    if (reportBtn) {
+        reportBtn.addEventListener('click', () => {
+            if (opener && window.nexusOpenReport) {
+                window.nexusOpenReport(opener.dataset.reportUrl, opener.dataset.title, reportBtn);
+            }
+        });
+    }
+
+    // Right-hand details: who shared it, when, where it lives, hearts / saves, the description.
+    // textContent only: titles and descriptions are typed by people.
+    function renderSide(json) {
+        if (!previewSide) return;
+        previewSide.replaceChildren();
+        let info = null;
+        try { info = json ? JSON.parse(json) : null; } catch (e) { info = null; }
+        previewSide.hidden = !info;
+        if (!info) return;
+
+        const el = (tag, cls, text) => {
+            const n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (text !== undefined) n.textContent = text;
+            return n;
+        };
+
+        const h = el('h3', 'lib-side-title', 'About this file');
+        previewSide.append(h);
+
+        const dl = el('dl', 'lib-preview-facts');
+        (info.facts || []).forEach(([k, v]) => {
+            if (v === '' || v === null || v === undefined) return;
+            dl.append(el('dt', '', k), el('dd', '', String(v)));
+        });
+        previewSide.append(dl);
+
+        if (info.description) {
+            previewSide.append(el('h3', 'lib-side-title', 'Description'));
+            previewSide.append(el('p', 'lib-preview-desc', info.description));
+        }
+
+        previewSide.append(el('p', 'lib-preview-credit', info.contributor
+            ? 'Shared by a fellow student and checked by the Student Council.'
+            : 'Added by the CICS Student Council.'));
+    }
 
     function openPreview(btn) {
         const d = btn.dataset;
@@ -100,6 +148,8 @@
         path.textContent = d.path;
         meta.textContent = d.meta;
         download.href = d.downloadUrl;
+        if (reportBtn) reportBtn.hidden = !d.reportUrl || !document.getElementById('libReport');
+        renderSide(d.info);
 
         // Every previewable type (pictures too) loads the viewer page (data-view-url) in the frame:
         // it draws the uploader's SR code watermark on each page
@@ -397,4 +447,110 @@
     });
 
     if (dialog.hasAttribute('data-autoopen')) open();
+})();
+
+/* Report a problem with a file: flag buttons (next to Like / Save) and the preview's Report button
+   open #libReport. Sent in the background; the dialog then says thanks.
+   Without JavaScript the flag does nothing (the dialog needs a script to know which file). */
+(function () {
+    'use strict';
+
+    const dialog = document.getElementById('libReport');
+    if (!dialog) return;
+
+    const form = dialog.querySelector('[data-report-form]');
+    const titleEl = dialog.querySelector('[data-report-title]');
+    const fields = dialog.querySelector('[data-report-fields]');
+    const done = dialog.querySelector('[data-report-done]');
+    const message = dialog.querySelector('[data-report-message]');
+    const error = dialog.querySelector('[data-report-error]');
+    const submit = dialog.querySelector('[data-report-submit]');
+    const cancel = dialog.querySelector('[data-report-cancel]');
+    const details = dialog.querySelector('textarea[name="details"]');
+    const optional = dialog.querySelector('[data-report-optional]');
+    let opener = null;
+
+    function setToken(token) {
+        if (!token) return;
+        document.querySelectorAll('input[name="csrf_test_name"]').forEach((input) => { input.value = token; });
+    }
+
+    function showError(text) {
+        error.textContent = text;
+        error.hidden = !text;
+    }
+
+    function open(url, title, from) {
+        if (!url) return;
+        opener = from || null;
+        form.reset();
+        form.action = url;
+        titleEl.textContent = title || 'this file';
+        fields.hidden = false;
+        done.hidden = true;
+        submit.hidden = false;
+        submit.disabled = false;
+        submit.textContent = 'Send report';
+        cancel.textContent = 'Cancel';
+        optional.hidden = false;
+        details.required = false;
+        showError('');
+        dialog.showModal();
+        const first = dialog.querySelector('input[name="reason"]');
+        if (first) first.focus();
+    }
+    window.nexusOpenReport = open;
+
+    document.querySelectorAll('[data-report]').forEach((btn) => {
+        btn.addEventListener('click', () => open(btn.dataset.reportUrl, btn.dataset.title, btn));
+    });
+
+    // "Something else" needs a few words
+    form.addEventListener('change', (e) => {
+        if (e.target.name !== 'reason') return;
+        const other = e.target.value === 'other';
+        details.required = other;
+        optional.hidden = other;
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = 'Sending…';
+        showError('');
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (res.redirected) { form.submit(); return; } // e.g. signed out meanwhile: the server sends them to sign in
+            const data = await res.json().catch(() => ({}));
+            setToken(data.csrf);
+
+            if (!res.ok) {
+                showError(data.error || 'Your report was not sent. Please try again.');
+                return;
+            }
+
+            message.textContent = data.message || 'Thanks for the report.';
+            fields.hidden = true;
+            done.hidden = false;
+            submit.hidden = true;
+            cancel.textContent = 'Close';
+            cancel.focus();
+        } catch (err) {
+            showError('Your report was not sent (no connection?). Please try again.');
+        } finally {
+            submit.disabled = false;
+            submit.textContent = 'Send report';
+        }
+    });
+
+    dialog.querySelectorAll('[data-report-close]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { if (opener) opener.focus(); });
 })();

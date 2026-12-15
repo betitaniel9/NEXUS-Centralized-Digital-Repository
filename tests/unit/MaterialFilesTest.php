@@ -74,6 +74,12 @@ final class MaterialFilesTest extends CIUnitTestCase
         $this->assertSame('', MaterialFiles::srCode('ana@site24-11111.example'), 'only the part before @ is read');
     }
 
+    public function testPreviewsWithoutAnSrCodeStillGetAWatermark(): void
+    {
+        $this->assertSame(MaterialFiles::WATERMARK_FALLBACK, MaterialFiles::watermarkFor(['uploaded_by' => null]));
+        $this->assertNotSame('', MaterialFiles::WATERMARK_FALLBACK);
+    }
+
     private function previewKindWithoutLibreOffice(): void
     {
         $this->assertSame('link', MaterialFiles::previewKind(['file_path' => 'https://x.com/a.pdf', 'file_name' => 'a.pdf']));

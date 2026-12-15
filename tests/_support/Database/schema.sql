@@ -212,3 +212,22 @@ CREATE TABLE `password_resets` (
   KEY `idx_password_resets_user` (`user_id`),
   CONSTRAINT `fk_password_resets_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `material_reports` (
+  `report_id` int(11) NOT NULL AUTO_INCREMENT,
+  `material_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `reason` enum('broken','wrong_info','inappropriate','copyright','other') NOT NULL,
+  `details` text DEFAULT NULL,
+  `status` enum('open','resolved','dismissed') NOT NULL DEFAULT 'open',
+  `handled_by` int(11) DEFAULT NULL,
+  `handled_note` varchar(1000) DEFAULT NULL,
+  `handled_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`report_id`),
+  KEY `idx_material_reports_material` (`material_id`),
+  KEY `idx_material_reports_user` (`user_id`),
+  KEY `idx_material_reports_status` (`status`),
+  CONSTRAINT `fk_material_reports_material` FOREIGN KEY (`material_id`) REFERENCES `materials` (`material_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_material_reports_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_material_reports_handler` FOREIGN KEY (`handled_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

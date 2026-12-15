@@ -101,7 +101,7 @@ $scripted  = $usesPdfJs || in_array($kind, ['docx', 'pptx', 'text'], true);
         .vw-mark.is-fixed { position: fixed; font-size: 14vmin; }
         .vw-mark span {
             transform: rotate(-30deg);
-            color: rgba(12, 51, 71, .1);
+            color: rgba(12, 51, 71, .16);
             font-family: "Space Grotesk", system-ui, sans-serif;
             font-weight: 700;
             letter-spacing: .04em;
@@ -210,7 +210,7 @@ $scripted  = $usesPdfJs || in_array($kind, ['docx', 'pptx', 'text'], true);
     <script>
         window.vwMark = (function () {
             const text = <?= json_encode((string) ($watermark ?? '')) ?>;
-            const COLOR = 'rgba(12, 51, 71, 0.1)';
+            const COLOR = 'rgba(12, 51, 71, 0.16)';
             const ANGLE = -Math.PI / 6; // -30°
             const SIZE = 0.14;          // of the page's shorter side
 

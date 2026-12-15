@@ -205,7 +205,7 @@
                 ctx.font = '700 ' + Math.round(Math.min(w, h) * 0.14) + 'px "Space Grotesk", system-ui, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = 'rgba(12, 51, 71, 0.1)';
+                ctx.fillStyle = 'rgba(12, 51, 71, 0.16)';
                 ctx.fillText(mark, 0, 0);
                 ctx.restore();
             }

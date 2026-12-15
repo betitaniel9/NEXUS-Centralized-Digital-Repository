@@ -47,6 +47,14 @@
                     <div class="file-main">
                         <span class="file-title"><?= highlight($f['title'], $q) ?></span>
                         <span class="file-path"><?= esc($f['path']) ?></span>
+                        <!-- Quick details: who shared it, when it was published, how many saved it -->
+                        <span class="file-quick">
+                            <span title="Shared by"><i class="fa-<?= $f['byContributor'] ? 'regular fa-user' : 'solid fa-building-columns' ?>" aria-hidden="true"></i><span class="visually-hidden">Shared by </span><?= esc($f['by']) ?></span>
+                            <span title="Published"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i><span class="visually-hidden">Published </span><?= esc($f['published']) ?></span>
+                            <?php if ($f['saves'] > 0): ?>
+                                <span title="Saves"><i class="fa-regular fa-bookmark" aria-hidden="true"></i><?= number_format($f['saves']) ?><span class="visually-hidden"> saves</span></span>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <span class="file-type"><span class="visually-hidden">Type: </span><?= esc($f['typeName']) ?></span>
                     <span class="file-size"><span class="visually-hidden">Size: </span><?= esc($f['size']) ?></span>
@@ -63,7 +71,9 @@
                                     data-badge="<?= esc($f['badge'], 'attr') ?>"
                                     data-color="<?= $f['color'] ?>"
                                     data-kind="<?= $f['preview'] ?>"
-                                    data-meta="<?= esc($f['typeName'] . ' · ' . $f['size'] . ' · Added ' . $f['added'], 'attr') ?>"
+                                    data-meta="<?= esc($f['typeName'] . ' · ' . $f['size'] . ' · Published ' . $f['published'], 'attr') ?>"
+                                    data-info="<?= esc($f['info'], 'attr') ?>"
+                                    <?php if ($isLoggedIn): ?>data-report-url="<?= esc($f['reportUrl'], 'attr') ?>"<?php endif; ?>
                                     data-view-url="<?= esc($f['viewUrl'], 'attr') ?>"
                                     data-download-url="<?= esc($f['downloadUrl'], 'attr') ?>">
                                 View<span class="visually-hidden"> <?= esc($f['title']) ?></span>

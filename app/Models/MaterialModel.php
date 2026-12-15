@@ -306,7 +306,14 @@ class MaterialModel extends Model
         $b = $this->published()->select(
             'm.material_id, m.title, m.description, m.file_name, m.file_path, m.file_type, m.file_size, m.created_at,
              m.category_id, c.category_name, m.year_level_id, y.year_level_name, m.subject_id, s.subject_name, s.subject_code'
-        );
+        )
+            // Quick details: who shared it (a Contributor, or the council) and when it was published
+            ->select("u.first_name AS by_first, u.Last_name AS by_last, u.nickname AS by_nickname,
+                      EXISTS(SELECT 1 FROM user_roles bur JOIN roles br ON br.role_id = bur.role_id
+                              WHERE bur.user_id = m.uploaded_by AND br.role_name = 'Contributor') AS by_contributor,
+                      (SELECT MAX(pa.reviewed_at) FROM approvals pa JOIN submissions psb ON psb.submission_id = pa.submission_id
+                        WHERE psb.material_id = m.material_id AND psb.submission_status = 'Published') AS published_at", false)
+            ->join('users u', 'u.user_id = m.uploaded_by', 'left');
 
         if (isset($opts['category'])) {
             $b->where('m.category_id', $opts['category']);

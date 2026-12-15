@@ -4,7 +4,15 @@
 // Data for the review panel and the dialogs (read by committee.js)
 $items = [];
 foreach ($queue as $i => $q) {
+    $who = $q['details']['person'] ?? null; // FileDetails: the student who shared it
     $items[$i] = [
+        'email'       => $who['email'] ?? '',
+        'srCode'      => ($who['srCode'] ?? '') ?: '—',
+        'roles'       => $who['roles'] ?? '',
+        'joined'      => $who['joined'] ?? '',
+        'track'       => $who ? $who['shared'] . ' shared · ' . $who['published'] . ' published · ' . $who['returned'] . ' returned' : '',
+        'note'        => ($q['details']['note'] ?? '') ?: 'No note.',
+        'description' => ($q['details']['description'] ?? '') ?: 'No description.',
         'title'       => $q['title'],
         'student'     => $q['student'],
         'section'     => $q['section'],
@@ -195,9 +203,19 @@ $checkCount = count($checklist);
         </div>
 
         <aside class="preview-details">
-            <h3>Details</h3>
+            <h3>Shared by</h3>
             <dl>
                 <dt>Student</dt><dd data-fill="student"></dd>
+                <dt>Email</dt><dd data-fill="email"></dd>
+                <dt>SR code</dt><dd data-fill="srCode"></dd>
+                <dt>Role</dt><dd data-fill="roles"></dd>
+                <dt>Joined</dt><dd data-fill="joined"></dd>
+                <dt>Track record</dt><dd data-fill="track"></dd>
+                <dt>Their note</dt><dd data-fill="note" class="preview-note"></dd>
+            </dl>
+            <h3>Details</h3>
+            <dl>
+                <dt>Description</dt><dd data-fill="description" class="preview-note"></dd>
                 <dt>Section</dt><dd data-fill="section"></dd>
                 <dt>Year level</dt><dd data-fill="yearLevel"></dd>
                 <dt>Subject</dt><dd data-fill="subject"></dd>

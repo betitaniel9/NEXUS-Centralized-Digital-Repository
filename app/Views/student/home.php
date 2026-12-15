@@ -80,6 +80,9 @@
                         <div class="latest-main">
                             <span class="latest-title"><?= esc($f['title']) ?></span>
                             <span class="latest-path"><?= esc($f['path']) ?></span>
+                            <span class="file-quick">
+                                <span title="Shared by"><i class="fa-<?= $f['byContributor'] ? 'regular fa-user' : 'solid fa-building-columns' ?>" aria-hidden="true"></i><span class="visually-hidden">Shared by </span><?= esc($f['by']) ?></span>
+                            </span>
                         </div>
                         <span class="latest-meta" title="<?= esc($f['added'], 'attr') ?>"><?= esc($f['ago'] ?: $f['added']) ?></span>
                         <div class="latest-actions">
@@ -96,7 +99,9 @@
                                         data-badge="<?= esc($f['badge'], 'attr') ?>"
                                         data-color="<?= $f['color'] ?>"
                                         data-kind="<?= $f['preview'] ?>"
-                                        data-meta="<?= esc($f['typeName'] . ' · ' . $f['size'] . ' · Added ' . $f['added'], 'attr') ?>"
+                                        data-meta="<?= esc($f['typeName'] . ' · ' . $f['size'] . ' · Published ' . $f['published'], 'attr') ?>"
+                                        data-info="<?= esc($f['info'], 'attr') ?>"
+                                        <?php if ($isLoggedIn): ?>data-report-url="<?= esc($f['reportUrl'], 'attr') ?>"<?php endif; ?>
                                         data-view-url="<?= esc($f['viewUrl'], 'attr') ?>"
                                         data-download-url="<?= esc($f['downloadUrl'], 'attr') ?>">
                                     <i class="fa-regular fa-eye" aria-hidden="true"></i>

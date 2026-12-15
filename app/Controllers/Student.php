@@ -4,7 +4,9 @@ namespace App\Controllers;
 
 use App\Libraries\MaterialFiles;
 use App\Models\InteractionModel;
+use App\Libraries\Leaderboard;
 use App\Models\MaterialModel;
+use App\Models\ReportModel;
 use App\Models\SubmissionModel;
 use App\Models\UserModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -453,6 +455,32 @@ class Student extends BaseController
         ], $categories);
     }
 
+    /**
+     * Top contributors: a weekly / monthly board of who shared the most useful notes,
+     * with totals for the period, a podium, the full ranking, the most loved files and
+     * where the signed-in student stands. (Council members get the same board at /contributors.)
+     */
+    public function contributors(): string
+    {
+        $board = Leaderboard::build(
+            (string) $this->request->getGet('period'),
+            (int) session()->get('user_id'),
+            false,
+            base_url('student/files/{id}/preview')
+        );
+
+        return $this->page('student/contributors', [
+            'bgPage'    => 'search',
+            'title'     => 'Top contributors',
+            'subtitle'  => 'Students whose shared notes helped the most, ' . strtolower($board['periods'][$board['period']]) . '.',
+            'crumbs'    => [['Top contributors', null]],
+            'backUrl'   => base_url('student'),
+            'activeCat' => null,
+            'activeNav' => 'contributors',
+            'board'     => $board + ['tabUrl' => base_url('student/contributors'), 'canShare' => true],
+        ], $this->materials->categorySummaries());
+    }
+
     // ---------------------------------------------------------------- like / bookmark
 
     /** Cookie holding a guest's random id, so a browser can like without an account. */
@@ -511,6 +539,67 @@ class Student extends BaseController
     public function bookmark(int $id)
     {
         return $this->react('save', $id);
+    }
+
+    /**
+     * POST student/files/{id}/report: tell the Student Council something is wrong with a published file
+     * (won't open, wrong details, inappropriate, copyright, other). Every council role sees it on Reports.
+     * One open report per student per file; at most ReportModel::PER_HOUR an hour.
+     */
+    public function report(int $id)
+    {
+        $file   = $this->fileOr404($id);
+        $userId = (int) session()->get('user_id');
+        $model  = new ReportModel();
+
+        $reason  = (string) $this->request->getPost('reason');
+        $details = trim((string) $this->request->getPost('details'));
+        $details = mb_substr($details, 0, ReportModel::MAX_DETAILS);
+
+        $answer = function (bool $ok, string $message) {
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode($ok ? 200 : 422)
+                    ->setJSON([$ok ? 'message' : 'error' => $message, 'csrf' => csrf_hash()]);
+            }
+
+            return redirect()->to(base_url(Auth::safeNext(previous_url()) ?? 'student'))->with($ok ? 'success' : 'error', $message);
+        };
+
+        if (! isset(ReportModel::REASONS[$reason])) {
+            return $answer(false, 'Choose what is wrong with the file.');
+        }
+        if ($reason === 'other' && $details === '') {
+            return $answer(false, 'Tell us a little about the problem.');
+        }
+        if ($model->openBy($userId, $id) !== null) {
+            return $answer(true, 'You already reported this file. The Student Council will look at it.');
+        }
+        if ($model->sentLastHour($userId) >= ReportModel::PER_HOUR) {
+            return $answer(false, 'You have sent several reports in a short time. Please try again in an hour.');
+        }
+
+        $reportId = $model->insert([
+            'material_id' => $id,
+            'user_id'     => $userId,
+            'reason'      => $reason,
+            'details'     => $details !== '' ? $details : null,
+            'status'      => 'open',
+        ]);
+
+        if (! $reportId) {
+            return $answer(false, 'Your report was not sent because of a server error. Please try again.');
+        }
+
+        db_connect()->table('activity_logs')->insert([
+            'user_id'     => $userId,
+            'action'      => 'material_reported',
+            'description' => 'Reported "' . $file['title'] . '": ' . ReportModel::REASONS[$reason][0] . '.',
+            'entity_type' => 'material_reports',
+            'entity_id'   => (int) $reportId,
+            'ip_address'  => $this->request->getIPAddress(),
+        ]);
+
+        return $answer(true, 'Thanks for the report. The Student Council will look at "' . $file['title'] . '".');
     }
 
     /**
@@ -587,15 +676,53 @@ class Student extends BaseController
             $userId === null ? $this->guestKey() : null
         );
 
-        return array_map(function (array $f) use ($react) {
-            $id = (int) $f['material_id'];
+        $saves = (new InteractionModel())->saveCounts(array_map(static fn ($f) => (int) $f['material_id'], $rows));
 
-            return $this->presentFile($f) + [
-                'likes'   => $react['likes'][$id] ?? 0,
+        return array_map(function (array $f) use ($react, $saves) {
+            $id   = (int) $f['material_id'];
+            $file = $this->presentFile($f);
+
+            // Quick details: a Contributor's short name ("Maria S."), or the council for its own uploads
+            $byContributor = ! empty($f['by_contributor']);
+            $by = $byContributor
+                ? Leaderboard::publicName([
+                    'nickname'   => trim((string) ($f['by_nickname'] ?? '')) ?: null,
+                    'first_name' => trim((string) ($f['by_first'] ?? '')),
+                    'last_name'  => trim((string) ($f['by_last'] ?? '')),
+                ])
+                : 'Student Council';
+            $publishedAt = ($f['published_at'] ?? null) ?: $f['created_at'];
+            $published   = $publishedAt ? date('M j, Y', strtotime($publishedAt)) : '—';
+            $likes       = $react['likes'][$id] ?? 0;
+            $saveCount   = $saves[$id] ?? 0;
+
+            return $file + [
+                'by'            => $by,
+                'byContributor' => $byContributor,
+                'published'     => $published,
+                'saves'         => $saveCount,
+                // Preview pop-up side panel (student.js): facts + the description
+                'info'          => json_encode([
+                    'facts' => [
+                        ['Shared by', $by],
+                        ['Published', $published],
+                        ['Section', $f['category_name']],
+                        ['Year level', $f['year_level_name'] ?? 'All years'],
+                        ['Subject', trim(($f['subject_code'] ?? '') . ' ' . ($f['subject_name'] ?? 'General'))],
+                        ['Type', $file['typeName']],
+                        ['Size', $file['size']],
+                        ['Hearts', number_format($likes)],
+                        ['Saves', number_format($saveCount)],
+                    ],
+                    'description' => trim((string) ($f['description'] ?? '')),
+                    'contributor' => $byContributor,
+                ], JSON_UNESCAPED_UNICODE),
+                'likes'   => $likes,
                 'liked'   => isset($react['liked'][$id]),
                 'saved'   => isset($react['saved'][$id]),
                 'likeUrl' => base_url('student/files/' . $id . '/like'),
                 'saveUrl' => base_url('student/files/' . $id . '/save'),
+                'reportUrl' => base_url('student/files/' . $id . '/report'),
             ];
         }, $rows);
     }

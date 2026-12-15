@@ -236,7 +236,7 @@ $hasFilters = ($filters['q'] ?? '') !== '' || ($filters['year_level'] ?? '') !==
                                                     <a href="<?= esc($m['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-xs" target="_blank" rel="noopener">Open link<span class="visually-hidden"> <?= esc($m['title']) ?> (new tab)</span></a>
                                                 <?php else: ?>
                                                     <a href="<?= esc($m['fileUrl'], 'attr') ?>" class="sc-btn sc-btn-outline sc-btn-xs"
-                                                       <?= file_preview_attrs($m['fileUrl'], $m['title'], $m['fileType'], $m['section'] . ' · ' . $m['yearLevel'] . ' · ' . $m['subject'], review_pill($m['status'])['label'] . ($m['fileSize'] ? ' · ' . format_bytes($m['fileSize']) : '')) ?>>View<span class="visually-hidden"> <?= esc($m['title']) ?></span></a>
+                                                       <?= file_preview_attrs($m['fileUrl'], $m['title'], $m['fileType'], $m['section'] . ' · ' . $m['yearLevel'] . ' · ' . $m['subject'], review_pill($m['status'])['label'] . ($m['fileSize'] ? ' · ' . format_bytes($m['fileSize']) : ''), $m['details']) ?>>View<span class="visually-hidden"> <?= esc($m['title']) ?></span></a>
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                             <button type="button" class="sc-btn sc-btn-xs" data-modal-open="editModal"
